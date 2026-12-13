@@ -124,7 +124,7 @@ function matchText(value: string, c: Condition): boolean {
   }
 }
 
-export function matchCondition(doc: DocRecord | Omit<DocRecord, `content`>, c: Condition, ctx: MatchContext): boolean {
+function matchCondition(doc: DocRecord | Omit<DocRecord, `content`>, c: Condition, ctx: MatchContext): boolean {
   const d = doc as DocRecord;
   switch (c.field) {
     case `name`:

@@ -29,12 +29,12 @@ export function opTip(field: Field, op: Op): string {
   return specific || tryS(`tip_` + op);
 }
 
-export function opLabel(c: Condition): string {
+function opLabel(c: Condition): string {
   if (c.field === `bookmark`) return c.op === `isFalse` ? s(`notInBookmarks`) : s(`inBookmarks`);
   return opText(c.field, c.op);
 }
 
-export function valueLabel(c: Condition, nameOf?: (path: string) => string): string {
+function valueLabel(c: Condition, nameOf?: (path: string) => string): string {
   const v = c.value ?? ``;
   if (c.field === `tag`) return `#` + v.replace(/^#/, ``);
   if (c.field === `links` && (c.op === `linksTo` || c.op === `linkedFrom`)) return nameOf ? nameOf(v) : v;

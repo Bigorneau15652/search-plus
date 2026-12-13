@@ -2,8 +2,6 @@ import type { SearchHub } from "../core/hub";
 import type { SavedSearch } from "../core/favorites";
 import type { Condition, SortDir, SortKey, TextLevel } from "../core/types";
 
-export type { SavedSearch };
-
 export interface UiState {
   query: string;
   conditions: Condition[];
@@ -58,8 +56,4 @@ export interface UiHost {
   detach?: (state: UiState) => void;
   close?: () => void;
   openAdvanced?: (state: UiState) => void;
-}
-
-export function emptyState(): UiState {
-  return { query: ``, conditions: [], sort: `relevance`, level: `contains` };
 }

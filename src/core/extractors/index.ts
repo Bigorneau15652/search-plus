@@ -4,10 +4,10 @@ import { extractDocx, extractPptx, extractXlsx } from "./office";
 
 export type { Extracted } from "./markdown";
 
-export const TEXT_EXTS = new Set([`md`, `markdown`, `txt`, `csv`]);
-export const JSON_EXTS = new Set([`sketchnote`, `canvas`]);
-export const OFFICE_EXTS = new Set([`docx`, `xlsx`, `pptx`]);
-export const PDF_EXTS = new Set([`pdf`]);
+const TEXT_EXTS = new Set([`md`, `markdown`, `txt`, `csv`]);
+const JSON_EXTS = new Set([`sketchnote`, `canvas`]);
+const OFFICE_EXTS = new Set([`docx`, `xlsx`, `pptx`]);
+const PDF_EXTS = new Set([`pdf`]);
 
 export type PdfReader = (data: ArrayBuffer) => Promise<string>;
 

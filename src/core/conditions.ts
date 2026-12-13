@@ -2,7 +2,7 @@ import type { Condition, Field, Mode, Op } from "./types";
 
 let counter = 0;
 
-export function newId(): string {
+function newId(): string {
   counter += 1;
   return `c` + Date.now().toString(36) + counter.toString(36);
 }
@@ -26,7 +26,7 @@ export function isCompleteDate(v: string): boolean {
   return d.getUTCMonth() === mo - 1 && d.getUTCDate() === Number(m[3]);
 }
 
-export function sameCondition(a: Condition, b: Condition): boolean {
+function sameCondition(a: Condition, b: Condition): boolean {
   return a.field === b.field && a.op === b.op && (a.key ?? ``) === (b.key ?? ``) && (a.value ?? ``) === (b.value ?? ``) && (a.value2 ?? ``) === (b.value2 ?? ``);
 }
 

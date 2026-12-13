@@ -1,7 +1,7 @@
 import type { SavedSearch } from "../core/favorites";
 import type { IndexReport } from "../core/report";
 
-export type OpenMode = `modal` | `window` | `tab`;
+type OpenMode = `modal` | `window` | `tab`;
 
 export interface SPSettings {
   excludedFolders: string[];
