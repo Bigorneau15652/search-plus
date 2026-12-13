@@ -81,19 +81,19 @@ export function cleanReport(raw: unknown): IndexReport | null {
   return { when: num(r.when), totalMs: num(r.totalMs), files: num(r.files), extracted: num(r.extracted), fromCache: num(r.fromCache), byExt, slowest };
 }
 
+const dec = (n: number, lang: `fr` | `en`) => (lang === `fr` ? n.toFixed(1).replace(`.`, `,`) : n.toFixed(1));
+
 export function formatDuration(ms: number, lang: `fr` | `en`): string {
   const s = ms / 1000;
-  const dec = (n: number) => (lang === `fr` ? n.toFixed(1).replace(`.`, `,`) : n.toFixed(1));
-  if (s < 60) return dec(s) + ` s`;
+  if (s < 60) return dec(s, lang) + ` s`;
   const m = Math.floor(s / 60);
   return m + ` min ` + Math.round(s - m * 60) + ` s`;
 }
 
 export function formatSize(bytes: number, lang: `fr` | `en`): string {
-  const dec = (n: number) => (lang === `fr` ? n.toFixed(1).replace(`.`, `,`) : n.toFixed(1));
   if (bytes < 1024) return Math.round(bytes) + (lang === `fr` ? ` o` : ` B`);
-  if (bytes < 1024 * 1024) return dec(bytes / 1024) + (lang === `fr` ? ` Ko` : ` KB`);
-  return dec(bytes / 1024 / 1024) + (lang === `fr` ? ` Mo` : ` MB`);
+  if (bytes < 1024 * 1024) return dec(bytes / 1024, lang) + (lang === `fr` ? ` Ko` : ` KB`);
+  return dec(bytes / 1024 / 1024, lang) + (lang === `fr` ? ` Mo` : ` MB`);
 }
 
 /** Texte brut du rapport, pret a etre copie. */
