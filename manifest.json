@@ -1,7 +1,7 @@
 {
   "id": "search-plus",
   "name": "Search Plus",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "minAppVersion": "1.5.7",
   "description": "Search your vault by title, tag, bookmark, folder, date, property and links, and inside PDF, Word and Excel files, with a visual criteria builder.",
   "author": "Bigorneau15652",
