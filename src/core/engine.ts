@@ -28,16 +28,21 @@ interface ParsedQuery {
   phrases: string[];
 }
 
-export function parseQuery(query: string): ParsedQuery {
+/** Separe la saisie en expressions entre guillemets (casse et accents conserves) et texte libre (espaces reduits). */
+function splitQuotes(query: string): { phrases: string[]; rest: string } {
   const phrases: string[] = [];
-  const terms = query
-    .replace(/"([^"]+)"/g, (_m, p: string) => {
-      phrases.push(fold(squash(p.trim())));
+  const rest = squash(
+    query.replace(/"([^"]+)"/g, (_m, p: string) => {
+      phrases.push(squash(p.trim()));
       return ` `;
-    })
-    .replace(/\s+/g, ` `)
-    .trim();
-  return { terms, phrases: phrases.filter((p) => p.length > 0) };
+    }),
+  ).trim();
+  return { phrases, rest };
+}
+
+export function parseQuery(query: string): ParsedQuery {
+  const { phrases, rest } = splitQuotes(query);
+  return { terms: rest, phrases: phrases.map(fold).filter((p) => p.length > 0) };
 }
 
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -88,15 +93,8 @@ function squash(text: string): string {
 
 /** Texte saisi sans les guillemets : une liste d expressions brutes (casse et accents conserves). */
 function rawNeedles(query: string): string[] {
-  const out: string[] = [];
-  const rest = query
-    .replace(/"([^"]+)"/g, (_m, p: string) => {
-      out.push(squash(p.trim()));
-      return ` `;
-    })
-    .trim();
-  if (rest.length > 0) out.unshift(squash(rest));
-  return out.filter((n) => n.length > 0);
+  const { phrases, rest } = splitQuotes(query);
+  return [rest, ...phrases].filter((n) => n.length > 0);
 }
 
 export interface Facets {
@@ -318,7 +316,9 @@ export class SearchEngine {
 
     const natural: Record<SortKey, `asc` | `desc`> = { relevance: `desc`, modified: `desc`, created: `desc`, name: `asc`, size: `desc`, ext: `asc` };
     const dir = req.sortDir ?? natural[sort];
-    const asc = (x: { doc: DocRecord; score: number }, y: { doc: DocRecord; score: number }): number => {
+    type Row = { doc: DocRecord; score: number };
+    const byName = (x: Row, y: Row): number => x.doc.name.localeCompare(y.doc.name, undefined, { sensitivity: `base` });
+    const asc = (x: Row, y: Row): number => {
       switch (sort) {
         case `modified`:
           return x.doc.mtime - y.doc.mtime;
@@ -327,9 +327,9 @@ export class SearchEngine {
         case `size`:
           return x.doc.size - y.doc.size;
         case `ext`:
-          return x.doc.ext.localeCompare(y.doc.ext) || x.doc.name.localeCompare(y.doc.name, undefined, { sensitivity: `base` });
+          return x.doc.ext.localeCompare(y.doc.ext) || byName(x, y);
         case `name`:
-          return x.doc.name.localeCompare(y.doc.name, undefined, { sensitivity: `base` });
+          return byName(x, y);
         case `relevance`:
         default:
           return x.score - y.score || x.doc.mtime - y.doc.mtime;

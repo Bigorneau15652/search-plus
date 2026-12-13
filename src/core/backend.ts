@@ -41,24 +41,16 @@ export class LocalBackend implements SearchBackend {
   clear(): void {
     this.engine.clear();
   }
-  search(req: SearchRequest): Promise<SearchResponse> {
-    return new Promise((resolve, reject) => {
-      try {
-        resolve(this.engine.search(req));
-      } catch (e) {
-        reject(e instanceof Error ? e : new Error(String(e)));
-      }
-    });
+  async search(req: SearchRequest): Promise<SearchResponse> {
+    return this.engine.search(req);
   }
-  matchingPaths(req: SearchRequest): Promise<Set<string>> {
-    return Promise.resolve(this.engine.matchingPaths(req));
+  async matchingPaths(req: SearchRequest): Promise<Set<string>> {
+    return this.engine.matchingPaths(req);
   }
-  contentOf(path: string): Promise<string> {
-    return Promise.resolve(this.engine.contentOf(path));
+  async contentOf(path: string): Promise<string> {
+    return this.engine.contentOf(path);
   }
-  flush(): Promise<void> {
-    return Promise.resolve();
-  }
+  async flush(): Promise<void> {}
   onIdle(): void {
     // les modifications sont appliquees sur le champ : rien a attendre
   }

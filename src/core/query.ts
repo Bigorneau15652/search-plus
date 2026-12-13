@@ -16,27 +16,23 @@ function startOfDay(t: number): number {
 }
 
 function matchDate(time: number, c: Condition, ctx: MatchContext): boolean {
+  if (c.op === `lastDays`) {
+    const n = Number(c.value);
+    return Number.isFinite(n) && n >= 0 && time >= ctx.now - n * DAY;
+  }
+  const a = parseDate(c.value);
+  if (a === null) return false;
+  const day = startOfDay(a);
   switch (c.op) {
-    case `before`: {
-      const t = parseDate(c.value);
-      return t !== null && time < startOfDay(t);
-    }
-    case `after`: {
-      const t = parseDate(c.value);
-      return t !== null && time >= startOfDay(t) + DAY;
-    }
-    case `is`: {
-      const t = parseDate(c.value);
-      return t !== null && time >= startOfDay(t) && time < startOfDay(t) + DAY;
-    }
+    case `before`:
+      return time < day;
+    case `after`:
+      return time >= day + DAY;
+    case `is`:
+      return time >= day && time < day + DAY;
     case `between`: {
-      const a = parseDate(c.value);
       const b = parseDate(c.value2);
-      return a !== null && b !== null && time >= startOfDay(a) && time < startOfDay(b) + DAY;
-    }
-    case `lastDays`: {
-      const n = Number(c.value);
-      return Number.isFinite(n) && n >= 0 && time >= ctx.now - n * DAY;
+      return b !== null && time >= day && time < startOfDay(b) + DAY;
     }
     default:
       return false;
@@ -54,21 +50,22 @@ function matchProperty(doc: DocRecord, c: Condition, ctx: MatchContext): boolean
   const raw = entry ? entry[1] : undefined;
   const values = asArray(raw);
   const target = fold(c.value ?? ``);
+  const some = (test: (x: string) => boolean) => values.some((v) => v !== null && test(fold(String(v))));
   switch (c.op) {
     case `isEmpty`:
       return raw === undefined || raw === null || raw === `` || (Array.isArray(raw) && raw.length === 0);
     case `isTrue`:
-      return values.some((v) => v === true || fold(String(v)) === `true` || fold(String(v)) === `oui`);
+      return some((x) => x === `true` || x === `oui`);
     case `isFalse`:
-      return values.some((v) => v === false || fold(String(v)) === `false` || fold(String(v)) === `non`);
+      return some((x) => x === `false` || x === `non`);
     case `isExact`:
       return values.some((v) => v !== null && String(v) === (c.value ?? ``));
     case `is`:
-      return values.some((v) => v !== null && fold(String(v)) === target);
+      return some((x) => x === target);
     case `contains`:
-      return values.some((v) => v !== null && fold(String(v)).includes(target));
+      return some((x) => x.includes(target));
     case `startsWith`:
-      return values.some((v) => v !== null && fold(String(v)).startsWith(target));
+      return some((x) => x.startsWith(target));
     case `gt`:
     case `lt`: {
       const n = Number(c.value);

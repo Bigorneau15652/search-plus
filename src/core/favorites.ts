@@ -52,32 +52,31 @@ function isCondition(x: unknown): x is Condition {
 
 /** Ne garde d une condition que des valeurs du bon type : un fichier modifie a la main ne peut pas faire echouer une recherche. */
 function cleanCondition(c: Condition): Condition {
-  const str = (v: unknown): string | undefined => (typeof v === `string` ? v : typeof v === `number` || typeof v === `boolean` ? String(v) : undefined);
   const out: Condition = { id: c.id, field: c.field, op: c.op, mode: c.mode };
-  const key = str(c.key);
-  const value = str(c.value);
-  const value2 = str(c.value2);
-  if (key !== undefined) out.key = key;
-  if (value !== undefined) out.value = value;
-  if (value2 !== undefined) out.value2 = value2;
+  for (const k of [`key`, `value`, `value2`] as const) {
+    const v: unknown = c[k];
+    if (typeof v === `string`) out[k] = v;
+    else if (typeof v === `number` || typeof v === `boolean`) out[k] = String(v);
+  }
   if (c.off === true) out.off = true;
   return out;
+}
+
+const SORT_KEYS = [`relevance`, `modified`, `created`, `name`, `size`, `ext`];
+
+/** Une recherche memorisee valide, quelle que soit la forme (modifiee a la main) de l objet relu. */
+function fromRaw(j: Record<string, unknown>, name: string): SavedSearch {
+  const conditions = Array.isArray(j.conditions) ? (j.conditions as unknown[]).filter(isCondition).map(cleanCondition) : [];
+  const level = j.level === `is` || j.level === `isExact` ? j.level : `contains`;
+  const sort = typeof j.sort === `string` && SORT_KEYS.includes(j.sort) ? (j.sort as SortKey) : `relevance`;
+  return { name, query: typeof j.query === `string` ? j.query : ``, conditions, level, sort, ...(j.sortDir === `asc` || j.sortDir === `desc` ? { sortDir: j.sortDir } : {}) };
 }
 
 /** Rend sures les recherches relues depuis les reglages du plugin (fichier data.json modifiable a la main). */
 export function cleanSaved(list: unknown): SavedSearch[] {
   if (!Array.isArray(list)) return [];
-  const out: SavedSearch[] = [];
-  for (const x of list.slice(0, HISTORY_MAX)) {
-    if (typeof x !== `object` || x === null) continue;
-    const j = x as Record<string, unknown>;
-    const level = j.level === `is` || j.level === `isExact` ? j.level : `contains`;
-    const sortKeys = [`relevance`, `modified`, `created`, `name`, `size`, `ext`];
-    const sort = typeof j.sort === `string` && sortKeys.includes(j.sort) ? (j.sort as SortKey) : `relevance`;
-    const conditions = Array.isArray(j.conditions) ? (j.conditions as unknown[]).filter(isCondition).map(cleanCondition) : [];
-    out.push({ name: typeof j.name === `string` ? j.name : ``, query: typeof j.query === `string` ? j.query : ``, conditions, level, sort, ...(j.sortDir === `asc` || j.sortDir === `desc` ? { sortDir: j.sortDir } : {}) });
-  }
-  return out;
+  const objects = (list as unknown[]).slice(0, HISTORY_MAX).filter((x): x is Record<string, unknown> => typeof x === `object` && x !== null);
+  return objects.map((j) => fromRaw(j, typeof j.name === `string` ? j.name : ``));
 }
 
 /** Relit le fichier des favoris ; ignore sans erreur tout bloc illisible. */
@@ -90,13 +89,7 @@ export function parseFavorites(markdown: string): SavedSearch[] {
     const m = part.match(/```needle\n([^\n]*)\n```/);
     if (!name || !m) continue;
     try {
-      const j = JSON.parse(m[1]) as Record<string, unknown>;
-      const conditions = Array.isArray(j.conditions) ? (j.conditions as unknown[]).filter(isCondition).map(cleanCondition) : [];
-      const level = j.level === `is` || j.level === `isExact` ? j.level : `contains`;
-      const sortKeys = [`relevance`, `modified`, `created`, `name`, `size`, `ext`];
-      const sort = typeof j.sort === `string` && sortKeys.includes(j.sort) ? (j.sort as SortKey) : `relevance`;
-      const sortDir = j.sortDir === `asc` || j.sortDir === `desc` ? j.sortDir : undefined;
-      out.push({ name, query: typeof j.query === `string` ? j.query : ``, conditions, level, sort, ...(sortDir ? { sortDir } : {}) });
+      out.push(fromRaw(JSON.parse(m[1]) as Record<string, unknown>, name));
     } catch {
       // bloc modifie a la main et devenu illisible : ignore
     }

@@ -43,9 +43,9 @@ export function toBaseExpression(c: Condition): string | null {
       const p = prop(c.key ?? ``);
       switch (c.op) {
         case `isExact`:
-          return /^-?\d+(\.\d+)?$/.test(v) ? p + ` == ` + v : p + ` == ` + q(v);
+          return NUMBER.test(v) ? p + ` == ` + v : p + ` == ` + q(v);
         case `is`:
-          return /^-?\d+(\.\d+)?$/.test(v) ? p + ` == ` + v : p + `.lower() == ` + q(v.toLowerCase());
+          return NUMBER.test(v) ? p + ` == ` + v : p + `.lower() == ` + q(v.toLowerCase());
         case `contains`:
           return p + `.contains(` + q(v) + `)`;
         case `startsWith`:
