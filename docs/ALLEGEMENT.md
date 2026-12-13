@@ -26,10 +26,12 @@ Le gain est inférieur à l'objectif. Le code de l'interface est très plat : l'
 
 Vérification de non-régression : les 111 tests automatiques et le test de performance passent. Vingt-trois états de l'interface ont été comparés avant et après l'étape, dans un navigateur : liste, sélection, aperçu, graphique, menu « Nouveau » avec ses sous-menus, éditeur de critère, changement de combinaison, désactivation, tri, étoile, favoris, historique, panneau compact, graphique flottant et légende. La structure de la page (éléments, attributs, textes) est strictement identique dans les 23 états, sans erreur dans la console. La comparaison au pixel près sur les six premiers états est elle aussi identique, y compris les coins arrondis qui différaient légèrement à l'étape 2.
 
-## Plan
+Étape 5, Search Plus 0.2.0 (audit de performance et de sécurité) : 242 383 caractères de code (219 429 hors commentaires), soit 844 de plus qu'à l'étape 3 ; `styles.css` inchangé à 31 900 ; `main.js` 186 534 octets, soit 497 de plus. Cette légère hausse est voulue : l'audit a montré que plusieurs réglages n'étaient pas vérifiés au chargement. Leur validation ajoute quelques lignes. Le détail figure dans `docs/AUDIT.md`. Cumulé depuis Needle 0.14.0, le code perd 7 637 caractères (3,1 %), 8 638 hors commentaires (3,8 %), les styles 4 412 (12,1 %) et le fichier livré 8 166 octets (4,2 %).
 
-1. Étape 1 : retirer les textes, styles et exports inutilisés.
-2. Étape 2 : consolider le cœur (moteur, requêtes, favoris, export Bases).
-3. Étape 3 : factoriser l'interface.
-4. Étape 4 : alléger le code de liaison avec Obsidian et les styles.
-5. Étape 5 : refaire l'audit de performance et de sécurité, puis mettre à jour la documentation.
+Vérification de non-régression : une comparaison des deux versions sur un jeu de 2 000 documents et 71 millions de caractères donne exactement le même nombre de résultats pour onze types de recherche, des durées équivalentes aux écarts de mesure près, avec la même mémoire. Les 119 tests automatiques passent, dont huit tests ajoutés par l'audit.
+
+## Bilan
+
+L'objectif de 40 % n'est pas atteint : la réduction du code est de 3,1 % (3,8 % hors commentaires), celle du fichier livré de 4,2 % et celle des styles de 12,1 %, sans retrait d'aucune fonction. Trois raisons l'expliquent. Le code ne contenait pas de blocs inutilisés en quantité : l'étape 1 n'a retiré que les restes d'anciennes versions. Le code du moteur était déjà compact : l'étape 2 n'a trouvé que des doublons mineurs. Enfin, la verbosité de l'interface vient de la construction des éléments un à un, que l'étape 3 a réduite sans pouvoir la supprimer. Atteindre 40 % exigerait de réécrire l'interface dans une autre approche ou de retirer des fonctions, deux choix écartés dès le départ.
+
+L'étape 4, qui visait le code de liaison avec Obsidian et les styles, n'a pas été réalisée à la demande du propriétaire du dépôt : le gain attendu était de quelques milliers de caractères au plus.

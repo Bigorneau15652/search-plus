@@ -44,14 +44,22 @@ export const DEFAULT_SETTINGS: SPSettings = {
   lastIndexReport: null,
 };
 
+/** Valeur numerique finie ramenee dans l intervalle, ou valeur par defaut si le type est incorrect. */
+const num = (v: unknown, def: number, min: number, max: number): number => (typeof v === `number` && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def);
+
 /** Fusionne les reglages enregistres avec les valeurs par defaut, migre l ancien reglage et borne les valeurs. */
 export function mergeSettings(saved: (Partial<SPSettings> & { openInWindow?: boolean }) | null | undefined): SPSettings {
   const out: SPSettings = { ...DEFAULT_SETTINGS, ...(saved ?? {}) };
   // l ancien reglage « fenetre separee » (oui ou non) devient un mode
   if (saved && !(`openMode` in saved)) out.openMode = saved.openInWindow === false ? `modal` : `window`;
   if (out.openMode !== `modal` && out.openMode !== `window` && out.openMode !== `tab`) out.openMode = DEFAULT_SETTINGS.openMode;
-  const size = Number(out.graphPointSize);
-  out.graphPointSize = Number.isFinite(size) ? Math.max(30, Math.min(200, Math.round(size))) : DEFAULT_SETTINGS.graphPointSize;
+  out.graphPointSize = Math.round(num(out.graphPointSize, DEFAULT_SETTINGS.graphPointSize, 30, 200));
+  out.maxFileSizeMB = num(out.maxFileSizeMB, DEFAULT_SETTINGS.maxFileSizeMB, 0.1, 1000);
+  out.maxResults = Math.floor(num(out.maxResults, DEFAULT_SETTINGS.maxResults, 10, 1000));
+  out.excludedFolders = Array.isArray(out.excludedFolders) ? out.excludedFolders.filter((x) => typeof x === `string`) : DEFAULT_SETTINGS.excludedFolders;
+  out.defaultJoin = out.defaultJoin === `AND` ? `AND` : `OR`;
+  out.language = out.language === `fr` || out.language === `en` ? out.language : `auto`;
+  for (const k of [`indexDocuments`, `indexDocumentsOnMobile`, `indexOtherFilesByName`] as const) if (typeof out[k] !== `boolean`) out[k] = DEFAULT_SETTINGS[k];
   out.openOnStartup = out.openOnStartup === true;
   out.emptyStateButton = out.emptyStateButton !== false;
   return out;
