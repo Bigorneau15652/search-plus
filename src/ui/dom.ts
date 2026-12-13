@@ -12,6 +12,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element
   if (opts.cls) e.className = opts.cls;
   if (opts.text !== undefined) e.textContent = opts.text;
   if (opts.title) e.title = opts.title;
+  if (tag === `button`) e.setAttribute(`type`, `button`);
   if (opts.attrs) {
     for (const [k, v] of Object.entries(opts.attrs)) {
       // Obsidian transforme aria-label en infobulle : on evite le doublon avec title,
@@ -24,11 +25,17 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element
   return e;
 }
 
+/** Raccourcis pour les deux elements les plus frequents : un bloc ou un texte en ligne, avec une classe et un texte facultatifs. */
+export const div = (parent: Element | null, cls?: string, text?: string): HTMLDivElement => h(`div`, parent, { cls, text });
+export const span = (parent: Element | null, cls?: string, text?: string): HTMLSpanElement => h(`span`, parent, { cls, text });
+
 export function clear(e: Element): void {
-  while (e.firstChild) e.removeChild(e.firstChild);
+  e.replaceChildren();
 }
 
-export function icon(parent: Element, name: `search` | `chevron` | `close` | `more` | `star` | `starOutline` | `sort` | `check` | `plus` | `popout` | `graph` | `bookmark` | `edit` | `trash` | `list`, size = 14): SVGElement {
+export type IconName = `search` | `chevron` | `close` | `more` | `star` | `starOutline` | `sort` | `check` | `plus` | `popout` | `graph` | `bookmark` | `edit` | `trash` | `list`;
+
+export function icon(parent: Element, name: IconName, size = 14): SVGElement {
   const doc = parent.ownerDocument;
   const svg = doc.createElementNS(`http://www.w3.org/2000/svg`, `svg`);
   svg.setAttribute(`width`, String(size));
@@ -62,4 +69,18 @@ export function icon(parent: Element, name: `search` | `chevron` | `close` | `mo
   svg.appendChild(p);
   parent.appendChild(svg);
   return svg;
+}
+
+/** Bouton avec un texte (et une infobulle facultative) dont le clic appelle onClick. */
+export function btn(parent: Element | null, cls: string, text: string | undefined, onClick: (e: MouseEvent) => void, title?: string): HTMLButtonElement {
+  const b = h(`button`, parent, { cls, text, title });
+  b.addEventListener(`click`, onClick);
+  return b;
+}
+
+/** Bouton qui ne contient qu une icone. */
+export function ibtn(parent: Element | null, cls: string, title: string | undefined, name: IconName, size: number, onClick: (e: MouseEvent) => void): HTMLButtonElement {
+  const b = btn(parent, cls, undefined, onClick, title);
+  icon(b, name, size);
+  return b;
 }

@@ -1,4 +1,4 @@
-import { h } from "./dom";
+import { btn, div, span } from "./dom";
 import { GraphPanel } from "./graphPanel";
 import type { UiHost } from "./host";
 import { s } from "./strings";
@@ -19,12 +19,11 @@ export class GraphUI {
   private off: (() => void) | null = null;
 
   constructor(parent: HTMLElement, host: UiHost, state: GraphState, onDock?: () => void) {
-    this.root = h(`div`, parent, { cls: `sp-graph-ui` });
+    this.root = div(parent, `sp-graph-ui`);
     if (state.floating && onDock) {
-      const bar = h(`div`, this.root, { cls: `sp-gfloat-bar` });
-      h(`span`, bar, { cls: `sp-grow` });
-      const dock = h(`button`, bar, { cls: `sp-btn`, text: s(`graphDock`), title: s(`graphDockTip`), attrs: { type: `button` } });
-      dock.addEventListener(`click`, () => onDock());
+      const bar = div(this.root, `sp-gfloat-bar`);
+      span(bar, `sp-grow`);
+      btn(bar, `sp-btn`, s(`graphDock`), () => onDock(), s(`graphDockTip`));
     }
     this.panel = new GraphPanel(this.root, host, {
       depth: state.depth,

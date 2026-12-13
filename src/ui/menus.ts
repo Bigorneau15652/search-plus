@@ -1,7 +1,7 @@
 import { addCondition, isCompleteDate, makeCondition, removeCondition, removeFamily } from "../core/conditions";
 import { fold, stripHash } from "../core/normalize";
 import type { Condition, Field, Op, SearchResponse } from "../core/types";
-import { clear, h, icon } from "./dom";
+import { btn, clear, div, h, icon, span } from "./dom";
 import type { UiHost, UiState } from "./host";
 import { opText, opTip } from "./describe";
 import { s } from "./strings";
@@ -48,7 +48,7 @@ export function opSelect(parent: HTMLElement, field: Field, ops: Op[], label: st
     const opt = h(`option`, sel, { text: opText(field, o), attrs: { value: o, title: opTip(field, o) } });
     if (o === selected) opt.selected = true;
   }
-  const hint = h(`div`, parent, { cls: `sp-pop-hint` });
+  const hint = div(parent, `sp-pop-hint`);
   const sync = () => {
     const tip = opTip(field, sel.value as Op);
     sel.title = tip;
@@ -122,23 +122,24 @@ interface Item {
 }
 
 function textInput(parent: HTMLElement, placeholder: string, type = `text`): HTMLInputElement {
-  const i = h(`input`, parent, { cls: `sp-pop-input`, attrs: { type, placeholder, "aria-label": placeholder } });
-  return i;
+  return h(`input`, parent, { cls: `sp-pop-input`, attrs: { type, placeholder, "aria-label": placeholder } });
+}
+
+const norm = (field: Field, value: string): string => (field === `tag` ? stripHash(value) : fold(value));
+
+/** Vrai si la ligne porte sur ce filtre, cette propriete et cette valeur (casse, accents et # ignores). */
+function isSame(x: Condition, field: Field, value: string, key?: string): boolean {
+  return x.field === field && (x.key ?? ``).toLowerCase() === (key ?? ``).toLowerCase() && norm(field, x.value ?? ``) === norm(field, value);
 }
 
 function stateOf(list: Condition[], field: Field, value: string, key?: string): `in` | `out` | null {
-  const v = field === `tag` ? stripHash(value) : fold(value);
-  const c = list.find((x) => x.field === field && x.op !== `contains` && (x.key ?? ``).toLowerCase() === (key ?? ``).toLowerCase() && (field === `tag` ? stripHash(x.value ?? ``) : fold(x.value ?? ``)) === v);
-  const c2 = c ?? list.find((x) => x.field === field && (x.key ?? ``).toLowerCase() === (key ?? ``).toLowerCase() && (field === `tag` ? stripHash(x.value ?? ``) : fold(x.value ?? ``)) === v);
-  if (!c2) return null;
-  return c2.mode === `NOT` ? `out` : `in`;
+  const c = list.find((x) => x.op !== `contains` && isSame(x, field, value, key)) ?? list.find((x) => isSame(x, field, value, key));
+  return c ? (c.mode === `NOT` ? `out` : `in`) : null;
 }
 
 function applyToggle(ctx: MenuCtx, field: Field, op: Op, value: string, next: `in` | `out` | null, key?: string): void {
   let list = ctx.state().conditions;
-  const v = field === `tag` ? stripHash(value) : fold(value);
-  const same = (x: Condition) => x.field === field && (x.key ?? ``).toLowerCase() === (key ?? ``).toLowerCase() && (field === `tag` ? stripHash(x.value ?? ``) : fold(x.value ?? ``)) === v;
-  for (const x of list.filter(same)) list = removeCondition(list, x.id);
+  for (const x of list.filter((y) => isSame(y, field, value, key))) list = removeCondition(list, x.id);
   if (next !== null) {
     const c = makeCondition(field, op, { value: field === `tag` ? stripHash(value) : value, ...(key ? { key } : {}) }, next === `out` ? `NOT` : `AND`);
     list = addCondition(list, c, ctx.host.defaultJoin());
@@ -149,20 +150,20 @@ function applyToggle(ctx: MenuCtx, field: Field, op: Op, value: string, next: `i
 function listMenu(box: HTMLElement, ctx: MenuCtx, items: Item[], field: Field, op: Op, key?: string, prefix = ``): void {
   const input = textInput(box, s(`filterList`));
   const listEl = h(`div`, box, { cls: `sp-pop-list`, attrs: { role: `listbox` } });
-  h(`div`, box, { cls: `sp-pop-tip`, text: s(`tipToggle`) });
+  div(box, `sp-pop-tip`, s(`tipToggle`));
   const render = () => {
     clear(listEl);
     const q = fold(input.value.trim());
     const shown = items.filter((i) => q === `` || fold(i.label).includes(q)).slice(0, 250);
-    if (shown.length === 0) h(`div`, listEl, { cls: `sp-pop-empty`, text: s(`noTag`) });
+    if (shown.length === 0) div(listEl, `sp-pop-empty`, s(`noTag`));
     for (const it of shown) {
       const st = stateOf(ctx.state().conditions, field, it.value, key);
       const row = h(`div`, listEl, { cls: `sp-pop-row` + (st ? ` is-` + st : ``), attrs: { role: `option`, tabindex: `0`, "aria-selected": String(st !== null) } });
-      const box2 = h(`span`, row, { cls: `sp-check` });
+      const box2 = span(row, `sp-check`);
       if (st === `in`) icon(box2, `check`, 11);
       if (st === `out`) icon(box2, `close`, 11);
-      h(`span`, row, { cls: `sp-pop-label`, text: prefix + it.label });
-      if (it.count !== undefined) h(`span`, row, { cls: `sp-pop-count`, text: String(it.count) });
+      span(row, `sp-pop-label`, prefix + it.label);
+      if (it.count !== undefined) span(row, `sp-pop-count`, String(it.count));
       const act = () => {
         const cur = stateOf(ctx.state().conditions, field, it.value, key);
         const next = cur === null ? `in` : null;
@@ -187,11 +188,15 @@ function toItems(m: Map<string, number>): Item[] {
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([value, count]) => ({ value, label: value, count }));
 }
 
-function simpleActions(box: HTMLElement, rows: Array<{ label: string; run: () => void }>): void {
-  for (const r of rows) {
-    const b = h(`button`, box, { cls: `sp-pop-action`, text: r.label, attrs: { type: `button` } });
-    b.addEventListener(`click`, r.run);
-  }
+/** Un bouton par action. */
+function simpleActions(box: HTMLElement, rows: Array<[string, () => void]>): void {
+  for (const [label, run] of rows) btn(box, `sp-pop-action`, label, run);
+}
+
+/** Pose une ligne de filtre (en remplacant celles du meme filtre sauf si replace est faux) puis ferme le menu. */
+function setCrit(ctx: MenuCtx, close: () => void, c: Condition, replace = true): void {
+  ctx.setConditions(addCondition(replace ? removeFamily(ctx.state().conditions, c.field) : ctx.state().conditions, c));
+  close();
 }
 
 function dateRow(box: HTMLElement, ctx: MenuCtx, field: `created` | `modified`, close: () => void): void {
@@ -202,18 +207,8 @@ function dateRow(box: HTMLElement, ctx: MenuCtx, field: `created` | `modified`, 
     [s(`months6`), 183],
     [s(`months12`), 365],
   ];
-  simpleActions(
-    box,
-    presets.map(([label, days]) => ({
-      label,
-      run: () => {
-        const list = removeFamily(ctx.state().conditions, field);
-        ctx.setConditions(addCondition(list, makeCondition(field, `lastDays`, { value: String(days) })));
-        close();
-      },
-    })),
-  );
-  h(`div`, box, { cls: `sp-pop-sep`, text: s(`custom`) });
+  simpleActions(box, presets.map(([label, days]) => [label, () => setCrit(ctx, close, makeCondition(field, `lastDays`, { value: String(days) }))]));
+  div(box, `sp-pop-sep`, s(`custom`));
   const op = h(`select`, box, { cls: `sp-pop-input`, attrs: { "aria-label": s(`custom`) } });
   for (const o of [`after`, `before`, `between`] as Op[]) h(`option`, op, { text: s(o), attrs: { value: o } });
   const d1 = textInput(box, ``, `date`);
@@ -222,19 +217,16 @@ function dateRow(box: HTMLElement, ctx: MenuCtx, field: `created` | `modified`, 
   op.addEventListener(`change`, () => {
     d2.classList.toggle(`sp-hidden`, op.value !== `between`);
   });
-  const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`), attrs: { type: `button` } });
+  const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`) });
   add.addEventListener(`click`, () => {
     if (!isCompleteDate(d1.value)) {
       d1.focus();
       return;
     }
-    const list = removeFamily(ctx.state().conditions, field);
     const end = isCompleteDate(d2.value) ? d2.value : d1.value;
     // dates saisies a l envers : on les remet dans l ordre
     const [from, to] = end < d1.value ? [end, d1.value] : [d1.value, end];
-    const c = makeCondition(field, op.value as Op, op.value === `between` ? { value: from, value2: to } : { value: d1.value });
-    ctx.setConditions(addCondition(list, c));
-    close();
+    setCrit(ctx, close, makeCondition(field, op.value as Op, op.value === `between` ? { value: from, value2: to } : { value: d1.value }));
   });
 }
 
@@ -243,15 +235,15 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
   const showKeys = () => {
     clear(box);
     const input = textInput(box, s(`filterList`));
-    const listEl = h(`div`, box, { cls: `sp-pop-list` });
+    const listEl = div(box, `sp-pop-list`);
     const render = () => {
       clear(listEl);
       const q = fold(input.value.trim());
       for (const [k, n] of toItems(keys).map((i) => [i.value, i.count ?? 0] as const)) {
         if (q && !fold(k).includes(q)) continue;
         const row = h(`div`, listEl, { cls: `sp-pop-row`, attrs: { tabindex: `0`, role: `option` } });
-        h(`span`, row, { cls: `sp-pop-label`, text: k });
-        h(`span`, row, { cls: `sp-pop-count`, text: String(n) });
+        span(row, `sp-pop-label`, k);
+        span(row, `sp-pop-count`, String(n));
         row.addEventListener(`click`, () => showValue(k));
         row.addEventListener(`keydown`, (e) => {
           if (e.key === `Enter`) showValue(k);
@@ -264,8 +256,7 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
   };
   const showValue = (key: string) => {
     clear(box);
-    const back = h(`button`, box, { cls: `sp-pop-link`, text: `‹ ` + s(`back`) + ` · ` + key, attrs: { type: `button` } });
-    back.addEventListener(`click`, showKeys);
+    btn(box, `sp-pop-link`, `‹ ` + s(`back`) + ` · ` + key, showKeys);
     let sync = () => {};
     const op = opSelect(box, `property`, opsFor(`property`), key, `contains`, () => sync());
     const val = textInput(box, s(`value`));
@@ -279,7 +270,7 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
       val.type = k === `date` ? `date` : k === `number` ? `number` : `text`;
     };
     sync();
-    const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`), attrs: { type: `button` } });
+    const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`) });
     const go = () => {
       const k = valueKind(`property`, op.value as Op);
       if (k !== `none` && !val.value.trim()) return;
@@ -298,7 +289,7 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
 
 function notePicker(box: HTMLElement, ctx: MenuCtx, op: `linksTo` | `linkedFrom`, close: () => void): void {
   const input = textInput(box, s(`searchNote`));
-  const listEl = h(`div`, box, { cls: `sp-pop-list` });
+  const listEl = div(box, `sp-pop-list`);
   let token = 0;
   const render = () => {
     const mine = ++token;
@@ -310,8 +301,8 @@ function notePicker(box: HTMLElement, ctx: MenuCtx, op: `linksTo` | `linkedFrom`
     clear(listEl);
     for (const hit of res.hits) {
       const row = h(`div`, listEl, { cls: `sp-pop-row`, attrs: { tabindex: `0`, role: `option` } });
-      h(`span`, row, { cls: `sp-pop-label`, text: hit.doc.name });
-      h(`span`, row, { cls: `sp-pop-count`, text: hit.doc.ext });
+      span(row, `sp-pop-label`, hit.doc.name);
+      span(row, `sp-pop-count`, hit.doc.ext);
       const pick = () => {
         ctx.setConditions(addCondition(ctx.state().conditions, makeCondition(`links`, op, { value: hit.doc.path }), ctx.host.defaultJoin()));
         close();
@@ -334,7 +325,7 @@ export function buildMenu(kind: FilterKind, box: HTMLElement, ctx: MenuCtx, clos
     case `name`: {
       const op = opSelect(box, `name`, opsFor(`name`), s(`f_name`), `contains`);
       const val = textInput(box, s(`f_name`));
-      const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`), attrs: { type: `button` } });
+      const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`) });
       const go = () => {
         if (!val.value.trim()) return;
         ctx.setConditions(addCondition(ctx.state().conditions, makeCondition(`name`, op.value as Op, { value: val.value.trim() }), ctx.host.defaultJoin()));
@@ -358,20 +349,8 @@ export function buildMenu(kind: FilterKind, box: HTMLElement, ctx: MenuCtx, clos
       break;
     case `bookmark`:
       simpleActions(box, [
-        {
-          label: s(`inBookmarks`),
-          run: () => {
-            ctx.setConditions(addCondition(removeFamily(ctx.state().conditions, `bookmark`), makeCondition(`bookmark`, `isTrue`)));
-            close();
-          },
-        },
-        {
-          label: s(`notInBookmarks`),
-          run: () => {
-            ctx.setConditions(addCondition(removeFamily(ctx.state().conditions, `bookmark`), makeCondition(`bookmark`, `isFalse`)));
-            close();
-          },
-        },
+        [s(`inBookmarks`), () => setCrit(ctx, close, makeCondition(`bookmark`, `isTrue`))],
+        [s(`notInBookmarks`), () => setCrit(ctx, close, makeCondition(`bookmark`, `isFalse`))],
       ]);
       break;
     case `created`:
@@ -383,27 +362,21 @@ export function buildMenu(kind: FilterKind, box: HTMLElement, ctx: MenuCtx, clos
       break;
     case `links`:
       simpleActions(box, [
-        {
-          label: s(`orphanNotes`),
-          run: () => {
-            ctx.setConditions(addCondition(ctx.state().conditions, makeCondition(`links`, `orphan`)));
-            close();
-          },
-        },
-        {
-          label: s(`linksToNote`),
-          run: () => {
+        [s(`orphanNotes`), () => setCrit(ctx, close, makeCondition(`links`, `orphan`), false)],
+        [
+          s(`linksToNote`),
+          () => {
             clear(box);
             notePicker(box, ctx, `linksTo`, close);
           },
-        },
-        {
-          label: s(`linkedFromNote`),
-          run: () => {
+        ],
+        [
+          s(`linkedFromNote`),
+          () => {
             clear(box);
             notePicker(box, ctx, `linkedFrom`, close);
           },
-        },
+        ],
       ]);
       break;
   }

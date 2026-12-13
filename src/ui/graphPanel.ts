@@ -1,4 +1,4 @@
-import { clear, h, icon } from "./dom";
+import { clear, div, h, icon, span } from "./dom";
 import { GraphCanvas } from "./graphCanvas";
 import { KINDS, kindOf, NavHistory, toggleKind, type Kind } from "./graphModel";
 import type { UiHost } from "./host";
@@ -42,7 +42,7 @@ export class GraphPanel {
 
   constructor(parent: HTMLElement, private readonly host: UiHost, private readonly opts: PanelOptions = {}) {
     this.depth = opts.depth ?? 1;
-    this.root = h(`div`, parent, { cls: `sp-gp` });
+    this.root = div(parent, `sp-gp`);
     this.buildToolbar();
     this.canvas = new GraphCanvas(this.root, {
       label: (p) => this.nameOf(p),
@@ -51,7 +51,7 @@ export class GraphPanel {
       onOpen: (p) => this.host.open(p, false),
       pointScale: () => this.host.graphPointScale?.() ?? 1,
     });
-    this.legend = h(`div`, this.root, { cls: `sp-gp-legend`, attrs: { role: `group`, "aria-label": s(`legendTip`) } });
+    this.legend = h(`div`, this.root, { cls: `sp-gp-legend`, attrs: { role: `group` } });
     this.legend.title = s(`legendTip`);
     this.draw();
   }
@@ -96,17 +96,17 @@ export class GraphPanel {
   }
 
   private buildToolbar(): void {
-    const bar = h(`div`, this.root, { cls: `sp-gp-bar` });
-    this.backBtn = h(`button`, bar, { cls: `sp-gp-nav`, title: s(`navBack`), attrs: { type: `button`, "aria-label": s(`navBack`) } });
+    const bar = div(this.root, `sp-gp-bar`);
+    this.backBtn = h(`button`, bar, { cls: `sp-gp-nav`, title: s(`navBack`) });
     icon(this.backBtn, `chevron`, 14).classList.add(`is-left`);
     this.backBtn.addEventListener(`click`, () => this.step(this.history.back()));
-    this.fwdBtn = h(`button`, bar, { cls: `sp-gp-nav`, title: s(`navForward`), attrs: { type: `button`, "aria-label": s(`navForward`) } });
+    this.fwdBtn = h(`button`, bar, { cls: `sp-gp-nav`, title: s(`navForward`) });
     icon(this.fwdBtn, `chevron`, 14).classList.add(`is-right`);
     this.fwdBtn.addEventListener(`click`, () => this.step(this.history.forward()));
-    this.crumb = h(`span`, bar, { cls: `sp-gp-crumb sp-muted` });
-    const lv = h(`span`, bar, { cls: `sp-g-ctl` });
-    h(`span`, lv, { cls: `sp-muted`, text: s(`levels`) });
-    this.seg = h(`div`, lv, { cls: `sp-seg`, attrs: { role: `group`, "aria-label": s(`levels`) } });
+    this.crumb = span(bar, `sp-gp-crumb sp-muted`);
+    const lv = span(bar, `sp-g-ctl`);
+    span(lv, `sp-muted`, s(`levels`));
+    this.seg = h(`div`, lv, { cls: `sp-seg`, attrs: { role: `group` } });
     for (const [label, get, set] of [
       [s(`outgoing`), () => this.showOut, (v: boolean) => (this.showOut = v)],
       [s(`incoming`), () => this.showIn, (v: boolean) => (this.showIn = v)],
@@ -121,7 +121,7 @@ export class GraphPanel {
         this.draw();
       });
     }
-    this.info = h(`span`, bar, { cls: `sp-gp-info sp-muted` });
+    this.info = span(bar, `sp-gp-info sp-muted`);
   }
 
   private draw(): void {
@@ -134,7 +134,7 @@ export class GraphPanel {
       .join(` › `);
     clear(this.seg);
     for (const d of [1, 2, 3]) {
-      const b = h(`button`, this.seg, { cls: d === this.depth ? `is-on` : ``, text: String(d), attrs: { type: `button`, "aria-pressed": String(d === this.depth) } });
+      const b = h(`button`, this.seg, { cls: d === this.depth ? `is-on` : ``, text: String(d), attrs: { "aria-pressed": String(d === this.depth) } });
       b.addEventListener(`click`, () => {
         this.depth = d;
         this.draw();
@@ -172,8 +172,8 @@ export class GraphPanel {
       const n = counts.get(k) ?? 0;
       if (n === 0 && !this.kinds.has(k)) continue;
       const on = all || this.kinds.has(k);
-      const b = h(`button`, this.legend, { cls: `sp-gp-key kind-${k}` + (on ? `` : ` is-off`), attrs: { type: `button`, "aria-pressed": String(this.kinds.has(k)) } });
-      h(`span`, b, { cls: `sp-gp-swatch` });
+      const b = h(`button`, this.legend, { cls: `sp-gp-key kind-${k}` + (on ? `` : ` is-off`), attrs: { "aria-pressed": String(this.kinds.has(k)) } });
+      span(b, `sp-gp-swatch`);
       h(`span`, b, { text: `${s(`kind_` + k)} ${n}` });
       b.addEventListener(`click`, (ev) => {
         this.kinds = toggleKind(this.kinds, k, ev.ctrlKey || ev.metaKey);

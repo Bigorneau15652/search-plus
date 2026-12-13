@@ -1,5 +1,5 @@
 import type { GraphEdge, GraphNode, Neighborhood } from "../core/types";
-import { clear, h } from "./dom";
+import { btn, clear, div, h } from "./dom";
 import { bounds, forceLayout, type Kind, type LayoutNode } from "./graphModel";
 import { s } from "./strings";
 
@@ -64,7 +64,7 @@ export class GraphCanvas {
   private scale = 1;
 
   constructor(parent: HTMLElement, private readonly opts: CanvasOptions) {
-    this.root = h(`div`, parent, { cls: `sp-gc` });
+    this.root = div(parent, `sp-gc`);
     this.build();
   }
 
@@ -79,23 +79,19 @@ export class GraphCanvas {
     const marker = svgEl(defs, `marker`, { id: `sp-gc-arrow`, viewBox: `0 0 10 10`, refX: `9`, refY: `5`, markerWidth: `5`, markerHeight: `5`, orient: `auto` });
     svgEl(marker, `path`, { d: `M0 0L10 5L0 10z`, class: `sp-gc-arrowhead` });
     this.world = svgEl(this.svg, `g`, { class: `sp-gc-world` });
-    h(`div`, this.root, { cls: `sp-gc-hint`, text: s(`graphHelp2`) });
+    div(this.root, `sp-gc-hint`, s(`graphHelp2`));
     this.buildControls();
     this.bindGestures();
   }
 
   private buildControls(): void {
-    const box = h(`div`, this.root, { cls: `sp-gc-zoom` });
-    const plus = h(`button`, box, { cls: `sp-gc-zbtn`, text: `+`, title: s(`zoomIn`), attrs: { type: `button`, "aria-label": s(`zoomIn`) } });
-    plus.addEventListener(`click`, () => this.zoomBy(1.25));
-    this.track = h(`div`, box, { cls: `sp-gc-track`, attrs: { role: `slider`, tabindex: `0`, "aria-label": s(`zoom`), "aria-orientation": `vertical`, "aria-valuemin": `0`, "aria-valuemax": `100` } });
-    this.knob = h(`div`, this.track, { cls: `sp-gc-knob` });
-    const minus = h(`button`, box, { cls: `sp-gc-zbtn`, text: `−`, title: s(`zoomOut`), attrs: { type: `button`, "aria-label": s(`zoomOut`) } });
-    minus.addEventListener(`click`, () => this.zoomBy(0.8));
-    this.pct = h(`div`, box, { cls: `sp-gc-pct` });
-    const fit = h(`button`, box, { cls: `sp-gc-zbtn is-fit`, title: s(`zoomFit`), attrs: { type: `button`, "aria-label": s(`zoomFit`) } });
-    fit.textContent = `⤢`;
-    fit.addEventListener(`click`, () => this.fit());
+    const box = div(this.root, `sp-gc-zoom`);
+    btn(box, `sp-gc-zbtn`, `+`, () => this.zoomBy(1.25), s(`zoomIn`));
+    this.track = h(`div`, box, { cls: `sp-gc-track`, attrs: { role: `slider`, tabindex: `0`, "aria-orientation": `vertical`, "aria-valuemin": `0`, "aria-valuemax": `100` } });
+    this.knob = div(this.track, `sp-gc-knob`);
+    btn(box, `sp-gc-zbtn`, `−`, () => this.zoomBy(0.8), s(`zoomOut`));
+    this.pct = div(box, `sp-gc-pct`);
+    btn(box, `sp-gc-zbtn is-fit`, `⤢`, () => this.fit(), s(`zoomFit`));
     const setFromPointer = (ev: PointerEvent) => {
       const r = this.track.getBoundingClientRect();
       const t = 1 - Math.max(0, Math.min(1, (ev.clientY - r.top) / Math.max(1, r.height)));
@@ -226,7 +222,7 @@ export class GraphCanvas {
     this.drawn.clear();
     this.edgeEls = [];
     this.empty?.remove();
-    this.empty = h(`div`, this.root, { cls: `sp-gc-empty`, text: message });
+    this.empty = div(this.root, `sp-gc-empty`, message);
   }
 
   private drawNode(p: LayoutNode): void {
