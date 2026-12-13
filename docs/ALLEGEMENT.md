@@ -1,0 +1,21 @@
+# Journal d'allègement du code
+
+Search Plus est issu de « Needle in a haystack » 0.14.0. L'objectif demandé est de réduire d'environ 40 % le code, sans retirer de fonction. Une analyse préalable (outils de détection de code inutilisé et de doublons, lecture des fichiers les plus lourds) conclut qu'un gain réaliste se situe entre 8 et 14 % tant qu'aucune fonction n'est retirée. Le résultat de chaque étape est mesuré et consigné ici.
+
+## Méthode de mesure
+
+La commande `npm run mesure` (script `scripts/mesure.py`) compte les caractères des fichiers de `src`, sans les tests ni les dictionnaires anglais. Elle distingue le total et le code hors commentaires et lignes vides. Elle donne aussi la taille de `styles.css` et celle de `main.js` (fichier minifié livré, après `npm run build`).
+
+## Mesures
+
+Point de départ, Needle in a haystack 0.14.0 : 250 020 caractères de code, dont 228 067 hors commentaires ; `styles.css` 36 312 ; `main.js` 194 700 octets. Cible de 40 % : environ 150 000 caractères.
+
+Étape 0, Search Plus 0.1.0 (import et nouvelle identité) : 249 956 caractères de code, dont 227 768 hors commentaires ; `styles.css` 34 419 ; `main.js` 194 038 octets. Le remplacement du préfixe `needle-` par `sp-` retire environ 1 100 caractères du code et 1 900 des styles. Cet écart est presque entièrement compensé dans le code par la reprise des réglages de Needle, ajoutée à cette étape (environ 1 000 caractères).
+
+## Plan
+
+1. Étape 1 : retirer les textes, styles et exports inutilisés.
+2. Étape 2 : consolider le cœur (moteur, requêtes, favoris, export Bases).
+3. Étape 3 : factoriser l'interface.
+4. Étape 4 : alléger le code de liaison avec Obsidian et les styles.
+5. Étape 5 : refaire l'audit de performance et de sécurité, puis mettre à jour la documentation.
