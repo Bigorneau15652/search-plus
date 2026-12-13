@@ -8,7 +8,7 @@ Advanced search engine for Obsidian: search by name, content, tag, folder, prope
 
 Search Plus est la version allégée de « Needle in a haystack », destinée à la diffusion communautaire. Si « Needle in a haystack » est installé dans le même coffre, Search Plus reprend ses réglages et son dossier de favoris au premier démarrage (lecture unique, sans rien modifier chez Needle). Les deux plugins peuvent rester installés en même temps.
 
-Licence MIT. Statut : version 0.1.2 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
+Licence MIT. Statut : version 0.1.3 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
 
 ## Installation avec BRAT (français)
 

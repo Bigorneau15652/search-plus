@@ -4,7 +4,7 @@ import { makeSnippet } from "../core/snippet";
 import { searchKey, type SavedSearch } from "../core/favorites";
 import type { Condition, Hit, Mode, SearchResponse, SortDir, SortKey, TextLevel } from "../core/types";
 import { describeShort, describeParts, fieldLabel, readSentence } from "./describe";
-import { clear, h, icon } from "./dom";
+import { btn, clear, div, h, ibtn, icon, span } from "./dom";
 import { GraphPanel } from "./graphPanel";
 import { kindOf } from "./graphModel";
 import type { PreviewHandle, UiHost, UiState } from "./host";
@@ -15,6 +15,10 @@ const BADGES: Record<string, string> = { pdf: `PDF`, docx: `DOCX`, xlsx: `XLSX`,
 const BADGE_KIND: Record<string, string> = { pdf: `pdf`, docx: `doc`, xlsx: `xls`, pptx: `ppt`, md: `md` };
 
 const FILTERS: FilterKind[] = [`name`, `tag`, `bookmark`, `folder`, `ext`, `created`, `modified`, `property`, `links`];
+
+function badge(parent: HTMLElement, ext: string): void {
+  span(parent, `sp-badge kind-` + (BADGE_KIND[ext] ?? `other`), BADGES[ext] ?? ext.toUpperCase().slice(0, 5));
+}
 
 function fmtDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { day: `numeric`, month: `short`, year: `numeric` });
@@ -75,7 +79,7 @@ export class SearchUI {
 
   constructor(parent: HTMLElement, private readonly host: UiHost, initial?: UiState) {
     this.state = initial ? { ...initial, conditions: [...initial.conditions] } : { query: ``, conditions: [], sort: `relevance`, level: `contains` };
-    this.root = h(`div`, parent, { cls: `sp-ui` });
+    this.root = div(parent, `sp-ui`);
     this.popovers = new PopoverHost(this.root);
     this.build();
     void this.refreshFavs();
@@ -125,8 +129,8 @@ export class SearchUI {
   private nameOf = (path: string): string => this.host.engine.get(path)?.name ?? path.slice(path.lastIndexOf(`/`) + 1).replace(/\.[^.]+$/, ``);
 
   private build(): void {
-    const bar = h(`div`, this.root, { cls: `sp-bar` });
-    const mag = h(`span`, bar, { cls: `sp-bar-icon` });
+    const bar = div(this.root, `sp-bar`);
+    const mag = span(bar, `sp-bar-icon`);
     icon(mag, `search`, 20);
     this.input = h(`input`, bar, { cls: `sp-input`, attrs: { type: `text`, placeholder: s(`placeholder`), "aria-label": s(`placeholder`), spellcheck: `false` } });
     this.input.value = this.state.query;
@@ -150,29 +154,27 @@ export class SearchUI {
       this.renderStar();
     });
 
-    this.starBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn sp-star`, title: s(`favAdd`), attrs: { type: `button`, "aria-label": s(`favAdd`) } });
+    this.starBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn sp-star`, title: s(`favAdd`) });
     this.starBtn.addEventListener(`click`, () => void this.toggleFavorite());
-    const listBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`favList`), attrs: { type: `button`, "aria-label": s(`favList`), "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const listBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`favList`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(listBtn, `list`, 15);
     listBtn.addEventListener(`click`, () => this.popovers.show(listBtn, (box) => this.buildFavForm(box), 420, `right`));
-    const histBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`histTitle`), attrs: { type: `button`, "aria-label": s(`histTitle`), "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const histBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`histTitle`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(histBtn, `chevron`, 14);
     histBtn.addEventListener(`click`, () => this.popovers.show(histBtn, (box) => this.buildHistory(box), 520, `right`));
     if (this.host.detach) {
-      const d = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`detach`), attrs: { type: `button`, "aria-label": s(`detach`) } });
-      icon(d, `popout`, 16);
-      d.addEventListener(`click`, () => this.host.detach?.(this.getState()));
+      ibtn(bar, `sp-ghost sp-iconbtn`, s(`detach`), `popout`, 16, () => this.host.detach?.(this.getState()));
     }
 
     this.critEl = h(`div`, this.root, { cls: `sp-crit`, attrs: { role: `toolbar` } });
-    this.activeEl = h(`div`, this.root, { cls: `sp-active` });
-    const body = h(`div`, this.root, { cls: `sp-main` });
-    this.listEl = h(`div`, body, { cls: `sp-list`, attrs: { role: `listbox`, "aria-label": s(`results`) } });
-    const right = h(`div`, body, { cls: `sp-right` });
+    this.activeEl = div(this.root, `sp-active`);
+    const body = div(this.root, `sp-main`);
+    this.listEl = h(`div`, body, { cls: `sp-list`, attrs: { role: `listbox` } });
+    const right = div(body, `sp-right`);
     this.tabsEl = h(`div`, right, { cls: `sp-rtabs`, attrs: { role: `tablist` } });
-    this.previewEl = h(`div`, right, { cls: `sp-preview` });
+    this.previewEl = div(right, `sp-preview`);
     this.buildGraphZone(right);
-    this.footEl = h(`div`, this.root, { cls: `sp-foot` });
+    this.footEl = div(this.root, `sp-foot`);
     this.renderActive();
     this.renderStar();
   }
@@ -197,34 +199,31 @@ export class SearchUI {
   /** Ligne de criteres : pastilles, Trier, Nouveau, Criteres avances. */
   private renderCrit(): void {
     clear(this.critEl);
-    const chips = h(`div`, this.critEl, { cls: `sp-chips` });
+    const chips = div(this.critEl, `sp-chips`);
     for (const c of this.state.conditions) {
-      const label = describeShort(c, this.nameOf);
       const chip = h(`span`, chips, { cls: `sp-chip mode-` + c.mode.toLowerCase() + (c.off ? ` is-off` : ``), attrs: { draggable: `true`, "data-id": c.id } });
-      const mode = h(`button`, chip, { cls: `sp-chip-mode`, title: s(`clickModeHint`), attrs: { type: `button`, "aria-label": (c.mode === `NOT` ? s(`not`) : c.mode === `OR` ? s(`or`) : s(`and`)) + ` : ` + s(`clickModeHint`) } });
-      mode.textContent = c.mode === `NOT` ? s(`not`) : c.mode === `OR` ? s(`or`) : s(`and`);
-      mode.addEventListener(`click`, () => this.setConditions(cycleMode(this.state.conditions, c.id)));
-      const body = h(`button`, chip, { cls: `sp-chip-body`, title: c.off ? s(`chipOn`) : s(`chipOff`), attrs: { type: `button`, "aria-pressed": String(!c.off) } });
+      btn(chip, `sp-chip-mode`, c.mode === `NOT` ? s(`not`) : c.mode === `OR` ? s(`or`) : s(`and`), () => this.setConditions(cycleMode(this.state.conditions, c.id)), s(`clickModeHint`));
+      const body = h(`button`, chip, { cls: `sp-chip-body`, title: c.off ? s(`chipOn`) : s(`chipOff`), attrs: { "aria-pressed": String(!c.off) } });
       const parts = describeParts(c, this.nameOf);
-      if (parts.field) h(`span`, body, { cls: `sp-cp-field`, text: parts.field });
-      if (parts.op) h(`span`, body, { cls: `sp-cp-op`, text: parts.op });
-      if (parts.value) h(`span`, body, { cls: `sp-cp-value`, text: parts.value });
+      if (parts.field) span(body, `sp-cp-field`, parts.field);
+      if (parts.op) span(body, `sp-cp-op`, parts.op);
+      if (parts.value) span(body, `sp-cp-value`, parts.value);
       body.addEventListener(`click`, () => this.setConditions(this.state.conditions.map((x) => (x.id === c.id ? { ...x, off: !x.off } : x))));
-      const more = h(`button`, chip, { cls: `sp-chip-more`, title: s(`moreTitle`), attrs: { type: `button`, "aria-label": s(`moreTitle`) + ` ` + label, "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+      const more = h(`button`, chip, { cls: `sp-chip-more`, title: s(`moreTitle`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
       icon(more, `more`, 14);
       more.addEventListener(`click`, () => this.popovers.show(more, (box) => this.buildEdit(box, c.id), 300));
-      const x = h(`button`, chip, { cls: `sp-chip-x`, title: s(`remove`), attrs: { type: `button`, "aria-label": s(`remove`) + ` ` + label } });
+      const x = h(`button`, chip, { cls: `sp-chip-x`, title: s(`remove`) });
       icon(x, `close`, 9);
       x.addEventListener(`click`, () => this.setConditions(removeCondition(this.state.conditions, c.id)));
       this.bindDrag(chip, c.id, chips);
     }
     this.bindChipsDrag(chips);
-    const right = h(`div`, this.critEl, { cls: `sp-crit-actions` });
-    const tri = h(`button`, right, { cls: `sp-fbtn`, attrs: { type: `button`, "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const right = div(this.critEl, `sp-crit-actions`);
+    const tri = h(`button`, right, { cls: `sp-fbtn`, attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(tri, `sort`, 15);
     h(`span`, tri, { text: s(`sortBtn`) });
     tri.addEventListener(`click`, () => this.popovers.show(tri, (box) => this.buildSort(box), 230, `right`));
-    const nouv = h(`button`, right, { cls: `sp-fbtn sp-plus`, attrs: { type: `button`, "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const nouv = h(`button`, right, { cls: `sp-fbtn sp-plus`, attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(nouv, `plus`, 13);
     h(`span`, nouv, { text: s(`newCrit`) });
     nouv.addEventListener(`click`, () => this.popovers.show(nouv, (box) => this.buildNew(box), 220, `right`));
@@ -237,7 +236,7 @@ export class SearchUI {
     sub.classList.add(`sp-hidden`);
     const rows: HTMLElement[] = [];
     for (const kind of FILTERS) {
-      const row = h(`button`, box, { cls: `sp-pop-action sp-pop-cascade`, attrs: { type: `button`, "data-kind": kind, "aria-haspopup": `dialog` } });
+      const row = h(`button`, box, { cls: `sp-pop-action sp-pop-cascade`, attrs: { "data-kind": kind, "aria-haspopup": `dialog` } });
       h(`span`, row, { text: s(`f_` + kind) });
       icon(row, `chevron`, 11).classList.add(`is-right`);
       rows.push(row);
@@ -255,29 +254,28 @@ export class SearchUI {
     const keys: SortKey[] = [`relevance`, `name`, `modified`, `created`, `size`, `ext`];
     const render = () => {
       clear(box);
-      for (const k of keys) {
-        const b = h(`button`, box, { cls: `sp-pop-action sp-pop-check` + (k === this.state.sort ? ` is-selected` : ``), attrs: { type: `button`, "aria-pressed": String(k === this.state.sort) } });
-        const c = h(`span`, b, { cls: `sp-check-slot` });
-        if (k === this.state.sort) icon(c, `check`, 12);
-        h(`span`, b, { text: s(`s_` + k).replace(/^./, (m) => m.toUpperCase()) });
+      const row = (selected: boolean, label: string, pick: () => void) => {
+        const b = h(`button`, box, { cls: `sp-pop-action sp-pop-check` + (selected ? ` is-selected` : ``), attrs: { "aria-pressed": String(selected) } });
+        const slot = span(b, `sp-check-slot`);
+        if (selected) icon(slot, `check`, 12);
+        span(b, undefined, label);
         b.addEventListener(`click`, () => {
-          this.state.sort = k;
-          this.state.sortDir = undefined;
+          pick();
           this.run();
           render();
         });
+      };
+      for (const k of keys) {
+        row(k === this.state.sort, s(`s_` + k).replace(/^./, (m) => m.toUpperCase()), () => {
+          this.state.sort = k;
+          this.state.sortDir = undefined;
+        });
       }
-      h(`div`, box, { cls: `sp-pop-sep` });
+      div(box, `sp-pop-sep`);
       const cur: SortDir = this.state.sortDir ?? (this.state.sort === `name` || this.state.sort === `ext` ? `asc` : `desc`);
       for (const d of [`desc`, `asc`] as SortDir[]) {
-        const b = h(`button`, box, { cls: `sp-pop-action sp-pop-check` + (d === cur ? ` is-selected` : ``), attrs: { type: `button`, "aria-pressed": String(d === cur) } });
-        const c = h(`span`, b, { cls: `sp-check-slot` });
-        if (d === cur) icon(c, `check`, 12);
-        h(`span`, b, { text: d === `desc` ? s(`dirDesc`) : s(`dirAsc`) });
-        b.addEventListener(`click`, () => {
+        row(d === cur, d === `desc` ? s(`dirDesc`) : s(`dirAsc`), () => {
           this.state.sortDir = d;
-          this.run();
-          render();
         });
       }
     };
@@ -290,15 +288,13 @@ export class SearchUI {
     const list = this.state.conditions;
     this.activeEl.classList.toggle(`is-empty`, list.length === 0);
     if (list.length === 0) return;
-    const row = h(`div`, this.activeEl, { cls: `sp-read-row` });
-    const read = h(`div`, row, { cls: `sp-read sp-read-line` });
-    h(`span`, read, { cls: `sp-read-label`, text: s(`reading`) + ` : ` });
-    for (const seg of readSentence(list, this.nameOf)) h(`span`, read, { cls: `seg-` + seg.kind, text: seg.text });
-    const clr = h(`button`, row, { cls: `sp-linkbtn`, text: s(`clearAll`), attrs: { type: `button` } });
-    clr.addEventListener(`click`, () => this.setConditions([]));
-    const exp = h(`button`, row, { cls: `sp-linkbtn is-accent`, text: s(`exportBase`), attrs: { type: `button` } });
-    exp.addEventListener(`click`, () => void this.host.exportBase(toBaseFile(this.state.conditions, { name: `Search Plus`, query: this.state.query }), `Search Plus`));
-    h(`div`, this.activeEl, { cls: `sp-read-hint`, text: s(`chipHint`) });
+    const row = div(this.activeEl, `sp-read-row`);
+    const read = div(row, `sp-read sp-read-line`);
+    span(read, `sp-read-label`, s(`reading`) + ` : `);
+    for (const seg of readSentence(list, this.nameOf)) span(read, `seg-` + seg.kind, seg.text);
+    btn(row, `sp-linkbtn`, s(`clearAll`), () => this.setConditions([]));
+    btn(row, `sp-linkbtn is-accent`, s(`exportBase`), () => void this.host.exportBase(toBaseFile(this.state.conditions, { name: `Search Plus`, query: this.state.query }), `Search Plus`));
+    div(this.activeEl, `sp-read-hint`, s(`chipHint`));
   }
 
   /** Glisser-deposer d une pastille : elle se place avant ou apres celle qu elle survole. */
@@ -354,7 +350,7 @@ export class SearchUI {
       if (k === this.gapIndex && this.gapEl) return;
       this.gapIndex = k;
       const before = k < this.snapshot.length ? this.snapshot[k].el : null;
-      if (!this.gapEl) this.gapEl = h(`span`, null, { cls: `sp-chip-gap` });
+      if (!this.gapEl) this.gapEl = span(null, `sp-chip-gap`);
       chips.insertBefore(this.gapEl, before);
       const gap = this.gapEl;
       gap.classList.remove(`is-open`);
@@ -398,25 +394,25 @@ export class SearchUI {
         this.setConditions(this.state.conditions.map((x) => (x.id === id ? { ...x, ...patch } : x)));
         if (redraw) render();
       };
-      h(`div`, box, { cls: `sp-pop-title`, text: s(`editCrit`) + ` : ` + fieldLabel(c) });
+      div(box, `sp-pop-title`, s(`editCrit`) + ` : ` + fieldLabel(c));
 
-      h(`div`, box, { cls: `sp-pop-sep`, text: s(`combination`) });
-      const seg = h(`div`, box, { cls: `sp-seg sp-modeseg`, attrs: { role: `group`, "aria-label": s(`combination`) } });
+      div(box, `sp-pop-sep`, s(`combination`));
+      const seg = h(`div`, box, { cls: `sp-seg sp-modeseg`, attrs: { role: `group` } });
       const firstPositive = list.findIndex((x) => x.mode !== `NOT`) === idx;
       for (const m of [`AND`, `OR`, `NOT`] as Mode[]) {
         const blocked = m === `OR` && firstPositive;
-        const b = h(`button`, seg, { cls: `mode-` + m.toLowerCase() + (c.mode === m ? ` is-on` : ``), text: m === `AND` ? s(`and`) : m === `OR` ? s(`or`) : s(`not`), title: blocked ? s(`modeTip_firstOr`) : s(`modeTip_` + m), attrs: { type: `button`, "aria-pressed": String(c.mode === m) } });
+        const b = h(`button`, seg, { cls: `mode-` + m.toLowerCase() + (c.mode === m ? ` is-on` : ``), text: m === `AND` ? s(`and`) : m === `OR` ? s(`or`) : s(`not`), title: blocked ? s(`modeTip_firstOr`) : s(`modeTip_` + m), attrs: { "aria-pressed": String(c.mode === m) } });
         if (blocked) b.setAttribute(`disabled`, `true`);
         b.addEventListener(`click`, () => {
           this.setConditions(setMode(this.state.conditions, id, m));
           render();
         });
       }
-      h(`div`, box, { cls: `sp-pop-hint`, text: c.mode === `OR` && firstPositive ? s(`modeTip_firstOr`) : s(`modeTip_` + c.mode) });
+      div(box, `sp-pop-hint`, c.mode === `OR` && firstPositive ? s(`modeTip_firstOr`) : s(`modeTip_` + c.mode));
 
       const ops = opsFor(c.field);
       if (ops.length > 1) {
-        h(`div`, box, { cls: `sp-pop-sep`, text: s(`comparison`) });
+        div(box, `sp-pop-sep`, s(`comparison`));
         opSelect(box, c.field, ops, s(`comparison`), c.op, (op) => {
           if (op === c.op) return;
           const reset = valueKind(c.field, op) !== valueKind(c.field, c.op);
@@ -426,9 +422,9 @@ export class SearchUI {
 
       const kind = valueKind(c.field, c.op);
       if (kind !== `none`) {
-        h(`div`, box, { cls: `sp-pop-sep`, text: s(`valueLbl`) });
+        div(box, `sp-pop-sep`, s(`valueLbl`));
         if (kind === `path`) {
-          h(`div`, box, { cls: `sp-line-value`, text: this.nameOf(c.value ?? ``) });
+          div(box, `sp-line-value`, this.nameOf(c.value ?? ``));
         } else {
           const type = kind === `date` ? `date` : kind === `number` || kind === `days` ? `number` : `text`;
           const inp = h(`input`, box, { cls: `sp-pop-input`, attrs: { type, "aria-label": s(`valueLbl`) } });
@@ -443,7 +439,7 @@ export class SearchUI {
             if (e.key === `Enter`) apply();
           });
           if (c.op === `between`) {
-            h(`div`, box, { cls: `sp-pop-hint`, text: s(`and2`) });
+            div(box, `sp-pop-hint`, s(`and2`));
             const i2 = h(`input`, box, { cls: `sp-pop-input`, attrs: { type: `date`, "aria-label": s(`valueLbl`) } });
             i2.value = c.value2 ?? ``;
             i2.addEventListener(`change`, () => {
@@ -453,10 +449,10 @@ export class SearchUI {
         }
       }
 
-      h(`div`, box, { cls: `sp-pop-sep` });
-      const moves = h(`div`, box, { cls: `sp-modeseg-row` });
-      const earlier = h(`button`, moves, { cls: `sp-btn`, text: `← ` + s(`moveEarlier`), attrs: { type: `button` } });
-      const later = h(`button`, moves, { cls: `sp-btn`, text: s(`moveLater`) + ` →`, attrs: { type: `button` } });
+      div(box, `sp-pop-sep`);
+      const moves = div(box, `sp-modeseg-row`);
+      const earlier = h(`button`, moves, { cls: `sp-btn`, text: `← ` + s(`moveEarlier`) });
+      const later = h(`button`, moves, { cls: `sp-btn`, text: s(`moveLater`) + ` →` });
       if (idx === 0) earlier.setAttribute(`disabled`, `true`);
       if (idx === list.length - 1) later.setAttribute(`disabled`, `true`);
       earlier.addEventListener(`click`, () => {
@@ -527,22 +523,16 @@ export class SearchUI {
 
   /** Texte d une ligne de liste : le nom ou la recherche en gras, les criteres en plus clair, sur une ligne (deux au maximum). */
   private entryLabel(row: HTMLElement, it: SavedSearch, bold: string, lightExtra: string): HTMLElement {
-    const label = h(`button`, row, { cls: `sp-hist-label sp-bare`, attrs: { type: `button` } });
-    const outer = h(`span`, label, { cls: `sp-hist-text` });
+    const label = h(`button`, row, { cls: `sp-hist-label sp-bare` });
+    const outer = span(label, `sp-hist-text`);
     // Un seul enfant : dans une boite a coupure de lignes, chaque enfant serait sinon empile comme un bloc.
-    const text = h(`span`, outer, { cls: `sp-hist-in` });
+    const text = span(outer, `sp-hist-in`);
     h(`strong`, text, { text: bold });
     const crit = it.conditions.length > 0 ? it.conditions.map((c) => describeShort(c, this.nameOf)).join(` · `) : ``;
     const lvl = it.level !== `contains` ? s(it.level) : ``;
     const light = [lightExtra, lvl, crit].filter((x) => x !== ``).join(` · `);
-    if (light) h(`span`, text, { cls: `sp-hist-crit`, text: `  ` + light });
+    if (light) span(text, `sp-hist-crit`, `  ` + light);
     return label;
-  }
-
-  private iconBtn(parent: HTMLElement, name: `edit` | `trash`, tip: string): HTMLButtonElement {
-    const b = h(`button`, parent, { cls: `sp-hist-star sp-bare`, title: tip, attrs: { type: `button`, "aria-label": tip } });
-    icon(b, name, 14);
-    return b;
   }
 
   /** Liste des favoris : ouvrir, renommer, supprimer. */
@@ -550,10 +540,10 @@ export class SearchUI {
     box.classList.add(`sp-pop-hist`);
     const render = () => {
       clear(box);
-      h(`div`, box, { cls: `sp-pop-title`, text: s(`favMine`) });
-      if (this.favs.length === 0) h(`div`, box, { cls: `sp-pop-empty`, text: s(`favNone`) });
+      div(box, `sp-pop-title`, s(`favMine`));
+      if (this.favs.length === 0) div(box, `sp-pop-empty`, s(`favNone`));
       for (const fav of this.favs) this.favRow(box, fav, render);
-      if (this.favs.length > 0) h(`div`, box, { cls: `sp-pop-tip`, text: s(`favManageHint`) });
+      if (this.favs.length > 0) div(box, `sp-pop-tip`, s(`favManageHint`));
     };
     render();
     // Relit le fichier a l ouverture : il a pu etre modifie depuis Obsidian.
@@ -564,16 +554,13 @@ export class SearchUI {
 
   /** Une ligne de favori : ouvrir, renommer, supprimer (avec confirmation). */
   private favRow(box: HTMLElement, fav: SavedSearch, render: () => void): void {
-    const row = h(`div`, box, { cls: `sp-hist-row` });
+    const row = div(box, `sp-hist-row`);
     const label = this.entryLabel(row, fav, fav.name, fav.query.trim() || s(`allFiles`));
     label.addEventListener(`click`, () => this.apply(fav));
-    const edit = this.iconBtn(row, `edit`, s(`favRename`));
-    const del = this.iconBtn(row, `trash`, s(`favDelete`));
-    edit.addEventListener(`click`, () => {
+    ibtn(row, `sp-hist-star sp-bare`, s(`favRename`), `edit`, 14, () => {
       clear(row);
       const input = h(`input`, row, { cls: `sp-pop-input`, attrs: { type: `text`, "aria-label": s(`favName`) } });
       input.value = fav.name;
-      const ok = h(`button`, row, { cls: `sp-pop-primary sp-hist-ok`, text: s(`save`), attrs: { type: `button` } });
       const go = async () => {
         const name = input.value.trim();
         if (!name) return;
@@ -586,7 +573,7 @@ export class SearchUI {
         await this.refreshFavs();
         render();
       };
-      ok.addEventListener(`click`, () => void go());
+      btn(row, `sp-pop-primary sp-hist-ok`, s(`save`), () => void go());
       input.addEventListener(`keydown`, (e) => {
         const k = e.key;
         if (k === `Enter`) void go();
@@ -598,20 +585,17 @@ export class SearchUI {
       input.focus();
       input.select();
     });
-    del.addEventListener(`click`, () => {
+    ibtn(row, `sp-hist-star sp-bare`, s(`favDelete`), `trash`, 14, () => {
       clear(row);
-      h(`span`, row, { cls: `sp-hist-ask`, text: s(`favDeleteAsk`) + ` ` + fav.name });
-      const yes = h(`button`, row, { cls: `sp-pop-primary sp-hist-ok`, text: s(`favYes`), attrs: { type: `button` } });
-      const no = h(`button`, row, { cls: `sp-pop-action sp-hist-ok`, text: s(`favNo`), attrs: { type: `button` } });
-      yes.addEventListener(`click`, () => {
+      span(row, `sp-hist-ask`, s(`favDeleteAsk`) + ` ` + fav.name);
+      btn(row, `sp-pop-primary sp-hist-ok`, s(`favYes`), () => {
         void (async () => {
           await this.host.removeFavorite(fav.name);
           await this.refreshFavs();
           render();
         })();
       });
-      no.addEventListener(`click`, () => render());
-      no.focus();
+      btn(row, `sp-pop-action sp-hist-ok`, s(`favNo`), () => render()).focus();
     });
   }
 
@@ -621,30 +605,23 @@ export class SearchUI {
     const render = () => {
       clear(box);
       const items = this.host.history();
-      if (items.length === 0) h(`div`, box, { cls: `sp-pop-empty`, text: s(`histEmpty`) });
+      if (items.length === 0) div(box, `sp-pop-empty`, s(`histEmpty`));
       for (const it of items) {
         const fav = this.favOf(it);
-        const row = h(`div`, box, { cls: `sp-hist-row` });
-        const star = h(`button`, row, { cls: `sp-hist-star sp-bare` + (fav ? ` is-fav` : ``), title: fav ? s(`favRemove`) : s(`favAdd`), attrs: { type: `button`, "aria-label": fav ? s(`favRemove`) : s(`favAdd`) } });
-        icon(star, fav ? `star` : `starOutline`, 14);
-        star.addEventListener(`click`, (ev) => {
+        const row = div(box, `sp-hist-row`);
+        ibtn(row, `sp-hist-star sp-bare` + (fav ? ` is-fav` : ``), fav ? s(`favRemove`) : s(`favAdd`), fav ? `star` : `starOutline`, 14, (ev) => {
           ev.stopPropagation();
           void (async () => {
-          if (fav) {
-            await this.host.removeFavorite(fav.name);
+            if (fav) await this.host.removeFavorite(fav.name);
+            else await this.host.saveFavorite({ ...it, name: this.autoName(it) });
             await this.refreshFavs();
             render();
-          } else {
-            await this.host.saveFavorite({ ...it, name: this.autoName(it) });
-            await this.refreshFavs();
-            render();
-          }
           })();
         });
         const label = this.entryLabel(row, it, it.query.trim() || `(` + s(`allFiles`) + `)`, ``);
         label.addEventListener(`click`, () => this.apply(it));
       }
-      if (items.length > 0) h(`div`, box, { cls: `sp-pop-tip`, text: s(`histHint`) });
+      if (items.length > 0) div(box, `sp-pop-tip`, s(`histHint`));
     };
     render();
   }
@@ -682,10 +659,9 @@ export class SearchUI {
     this.renderStar();
     this.scheduleHistory();
     clear(this.footEl);
-    const info = h(`span`, this.footEl, { cls: `sp-foot-info` });
-    info.textContent = `${res.total} ${res.total > 1 ? s(`results`) : s(`result`)} ${s(`of`)} ${this.host.engine.size} ${s(`files`)} · ${Math.round(res.elapsedMs)} ms`;
-    h(`span`, this.footEl, { cls: `sp-grow` });
-    const hints = h(`span`, this.footEl, { cls: `sp-hints` });
+    span(this.footEl, `sp-foot-info`, `${res.total} ${res.total > 1 ? s(`results`) : s(`result`)} ${s(`of`)} ${this.host.engine.size} ${s(`files`)} · ${Math.round(res.elapsedMs)} ms`);
+    span(this.footEl, `sp-grow`);
+    const hints = span(this.footEl, `sp-hints`);
     for (const [k, label] of [
       [`↑↓`, s(`hintNav`)],
       [`Entrée`, s(`hintOpen`)],
@@ -707,7 +683,7 @@ export class SearchUI {
     this.rendered = 0;
     const token = ++this.listToken;
     if (this.hits.length === 0) {
-      h(`div`, this.listEl, { cls: `sp-empty`, text: s(`noResult`) });
+      div(this.listEl, `sp-empty`, s(`noResult`));
       return;
     }
     this.renderUpTo(SearchUI.FIRST_ROWS);
@@ -730,19 +706,19 @@ export class SearchUI {
 
   private renderRow(hit: Hit, i: number): void {
     const row = h(`div`, this.listEl, { cls: `sp-row` + (i === this.selected ? ` is-selected` : ``), attrs: { role: `option`, "aria-selected": String(i === this.selected), "data-i": String(i) } });
-    h(`span`, row, { cls: `sp-badge kind-` + (BADGE_KIND[hit.doc.ext] ?? `other`), text: BADGES[hit.doc.ext] ?? hit.doc.ext.toUpperCase().slice(0, 5) });
-    const body = h(`div`, row, { cls: `sp-body` });
-    const head = h(`div`, body, { cls: `sp-title-row` });
-    h(`span`, head, { cls: `sp-title`, text: hit.doc.name });
+    badge(row, hit.doc.ext);
+    const body = div(row, `sp-body`);
+    const head = div(body, `sp-title-row`);
+    span(head, `sp-title`, hit.doc.name);
     if (hit.doc.bookmarked) {
       const st = h(`span`, head, { cls: `sp-star`, title: s(`bookmark`) });
       icon(st, `star`, 13);
     }
-    const meta = h(`div`, body, { cls: `sp-meta` });
+    const meta = div(body, `sp-meta`);
     h(`span`, meta, { text: hit.doc.folder || `/` });
-    if (hit.doc.tags.length) h(`span`, meta, { cls: `sp-tags`, text: hit.doc.tags.slice(0, 4).map((t) => `#` + t).join(` `) });
+    if (hit.doc.tags.length) span(meta, `sp-tags`, hit.doc.tags.slice(0, 4).map((t) => `#` + t).join(` `));
     h(`span`, meta, { text: fmtDate(hit.doc.mtime) });
-    if (hit.snippet.text) appendHighlighted(h(`div`, body, { cls: `sp-snippet` }), hit.snippet.text, hit.snippet.ranges);
+    if (hit.snippet.text) appendHighlighted(div(body, `sp-snippet`), hit.snippet.text, hit.snippet.ranges);
     row.addEventListener(`click`, (e) => {
       this.choose(i);
       if ((e as MouseEvent).detail >= 2) this.openSelected((e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey);
@@ -825,14 +801,14 @@ export class SearchUI {
       [`preview`, s(`tabPreview`)],
     ] as const) {
       const on = this.tab === id;
-      const b = h(`button`, this.tabsEl, { cls: `sp-rtab` + (on ? ` is-on` : ``), text: label, attrs: { type: `button`, role: `tab`, "aria-selected": String(on) } });
+      const b = h(`button`, this.tabsEl, { cls: `sp-rtab` + (on ? ` is-on` : ``), text: label, attrs: { role: `tab`, "aria-selected": String(on) } });
       b.addEventListener(`click`, () => {
         if (this.tab === id) return;
         this.tab = id;
         this.renderRight();
       });
     }
-    h(`span`, this.tabsEl, { cls: `sp-grow` });
+    span(this.tabsEl, `sp-grow`);
     if (!this.inList(this.viewPath)) h(`span`, this.tabsEl, { cls: `sp-outbadge`, text: s(`outOfList`), title: s(`outOfListTip`) });
   }
 
@@ -842,47 +818,41 @@ export class SearchUI {
   }
 
   private renderActions(path: string): void {
-    const acts = h(`div`, this.previewEl, { cls: `sp-prev-actions` });
-    const o1 = h(`button`, acts, { cls: `sp-btn is-primary`, text: s(`open`), attrs: { type: `button` } });
-    o1.addEventListener(`click`, () => this.openPath(path, false));
-    const o2 = h(`button`, acts, { cls: `sp-btn`, text: s(`openTab`), attrs: { type: `button` } });
-    o2.addEventListener(`click`, () => this.openPath(path, true));
+    const acts = div(this.previewEl, `sp-prev-actions`);
+    btn(acts, `sp-btn is-primary`, s(`open`), () => this.openPath(path, false));
+    btn(acts, `sp-btn`, s(`openTab`), () => this.openPath(path, true));
   }
 
   private renderInfo(path: string): void {
     const hit = this.hits.find((x) => x.doc.path === path);
     const doc = this.host.engine.get(path);
+    const head = div(this.previewEl, `sp-prev-head`);
+    if (doc) badge(head, doc.ext);
+    const titles = div(head, `sp-prev-titles`);
+    div(titles, `sp-prev-title`, doc?.name ?? this.nameOf(path));
+    div(titles, `sp-meta`, path);
     if (!doc) {
-      const head = h(`div`, this.previewEl, { cls: `sp-prev-head` });
-      const titles = h(`div`, head, { cls: `sp-prev-titles` });
-      h(`div`, titles, { cls: `sp-prev-title`, text: this.nameOf(path) });
-      h(`div`, titles, { cls: `sp-meta`, text: path });
-      h(`div`, this.previewEl, { cls: `sp-empty`, text: s(`notIndexed`) });
+      div(this.previewEl, `sp-empty`, s(`notIndexed`));
       this.renderActions(path);
       return;
     }
-    const head = h(`div`, this.previewEl, { cls: `sp-prev-head` });
-    h(`span`, head, { cls: `sp-badge kind-` + (BADGE_KIND[doc.ext] ?? `other`), text: BADGES[doc.ext] ?? doc.ext.toUpperCase().slice(0, 5) });
-    const titles = h(`div`, head, { cls: `sp-prev-titles` });
-    h(`div`, titles, { cls: `sp-prev-title`, text: doc.name });
-    h(`div`, titles, { cls: `sp-meta`, text: doc.path });
-    const grid = h(`div`, this.previewEl, { cls: `sp-prev-grid` });
+    const grid = div(this.previewEl, `sp-prev-grid`);
     for (const [k, v] of [
       [s(`created`), fmtDate(doc.ctime)],
       [s(`modified`), fmtDate(doc.mtime)],
       [s(`size`), fmtSize(doc.size)],
       [s(`bookmark`), doc.bookmarked ? s(`yes`) : s(`no`)],
     ]) {
-      const cell = h(`div`, grid);
-      h(`div`, cell, { cls: `sp-muted`, text: k });
+      const cell = div(grid);
+      div(cell, `sp-muted`, k);
       h(`div`, cell, { text: v });
     }
     const props = Object.entries(doc.properties).slice(0, 8);
     if (props.length) {
-      h(`div`, this.previewEl, { cls: `sp-sec`, text: s(`props`) });
+      div(this.previewEl, `sp-sec`, s(`props`));
       for (const [k, v] of props) {
-        const r = h(`div`, this.previewEl, { cls: `sp-prop` });
-        h(`span`, r, { cls: `sp-muted`, text: k });
+        const r = div(this.previewEl, `sp-prop`);
+        span(r, `sp-muted`, k);
         h(`span`, r, { text: Array.isArray(v) ? v.join(`, `) : String(v ?? ``) });
       }
     }
@@ -890,28 +860,27 @@ export class SearchUI {
     const outs = nb.nodes.filter((n) => n.direction === `out` || n.direction === `both`);
     const ins = nb.nodes.filter((n) => n.direction === `in` || n.direction === `both`);
     if (outs.length + ins.length) {
-      h(`div`, this.previewEl, { cls: `sp-sec`, text: s(`links`) });
+      div(this.previewEl, `sp-sec`, s(`links`));
       for (const [label, nodes] of [
         [s(`outgoing`), outs],
         [s(`incoming`), ins],
       ] as const) {
         if (!nodes.length) continue;
-        const r = h(`div`, this.previewEl, { cls: `sp-linkrow` });
-        h(`span`, r, { cls: `sp-muted`, text: `${label} (${nodes.length}) : ` });
+        const r = div(this.previewEl, `sp-linkrow`);
+        span(r, `sp-muted`, `${label} (${nodes.length}) : `);
         nodes.slice(0, 6).forEach((n, i) => {
           if (i > 0) r.appendChild(r.ownerDocument.createTextNode(`, `));
-          const a = h(`button`, r, { cls: `sp-inline`, text: this.nameOf(n.path), attrs: { type: `button` } });
-          a.addEventListener(`click`, () => this.host.open(n.path, false));
+          btn(r, `sp-inline`, this.nameOf(n.path), () => this.host.open(n.path, false));
         });
       }
     }
-    const extractBox = h(`div`, this.previewEl, { cls: `sp-extract-box` });
+    const extractBox = div(this.previewEl, `sp-extract-box`);
     void this.host.engine.contentOf(doc.path).then((full) => {
       if (!full || !extractBox.isConnected) return;
-      h(`div`, extractBox, { cls: `sp-sec`, text: s(`extract`) });
+      div(extractBox, `sp-sec`, s(`extract`));
       const terms = hit && hit.terms.length ? hit.terms : this.lastTerms;
       const sn = makeSnippet(full, terms, 420);
-      appendHighlighted(h(`div`, extractBox, { cls: `sp-extract` }), sn.text, sn.ranges);
+      appendHighlighted(div(extractBox, `sp-extract`), sn.text, sn.ranges);
     });
     this.renderActions(path);
   }
@@ -928,15 +897,14 @@ export class SearchUI {
 
   private renderUnavailable(box: HTMLElement, path: string, key: string): void {
     clear(box);
-    const card = h(`div`, box, { cls: `sp-pv-none` });
-    h(`div`, card, { cls: `sp-pv-none-title`, text: s(key) });
-    h(`div`, card, { cls: `sp-muted`, text: s(`pvUnavailHint`) });
-    const b = h(`button`, card, { cls: `sp-btn`, text: s(`openDefault`), attrs: { type: `button` } });
-    b.addEventListener(`click`, () => this.host.open(path, false));
+    const card = div(box, `sp-pv-none`);
+    div(card, `sp-pv-none-title`, s(key));
+    div(card, `sp-muted`, s(`pvUnavailHint`));
+    btn(card, `sp-btn`, s(`openDefault`), () => this.host.open(path, false));
   }
 
   private renderPreviewTab(path: string): void {
-    const box = h(`div`, this.previewEl, { cls: `sp-pv` });
+    const box = div(this.previewEl, `sp-pv`);
     const token = this.previewToken;
     const unavailable = this.unavailableKey(path);
     const doc = this.host.engine.get(path);
@@ -946,8 +914,8 @@ export class SearchUI {
       this.renderUnavailable(box, path, unavailable);
       return;
     }
-    const loading = h(`div`, box, { cls: `sp-pv-loading sp-muted`, text: s(`previewLoading`) });
-    const target = h(`div`, box, { cls: `sp-pv-target markdown-rendered` });
+    const loading = div(box, `sp-pv-loading sp-muted`, s(`previewLoading`));
+    const target = div(box, `sp-pv-target markdown-rendered`);
     this.host
       .preview(target, path)
       .then((handle) => {
@@ -966,28 +934,26 @@ export class SearchUI {
 
   /** Zone du graphique : barre toujours visible sous le volet, graphique deplie a la demande. */
   private buildGraphZone(parent: HTMLElement): void {
-    this.graphZone = h(`div`, parent, { cls: `sp-gzone` });
+    this.graphZone = div(parent, `sp-gzone`);
     const grip = h(`div`, this.graphZone, { cls: `sp-gzone-grip`, title: s(`graphResize`) });
     this.bindGrip(grip, parent);
-    const bar = h(`div`, this.graphZone, { cls: `sp-gbar` });
-    this.graphToggle = h(`button`, bar, { cls: `sp-gtoggle`, attrs: { type: `button`, "aria-expanded": `false` } });
+    const bar = div(this.graphZone, `sp-gbar`);
+    this.graphToggle = h(`button`, bar, { cls: `sp-gtoggle`, attrs: { "aria-expanded": `false` } });
     this.graphChevron = icon(this.graphToggle, `chevron`, 13);
-    h(`span`, this.graphToggle, { cls: `sp-gtitle`, text: s(`graphTitle`) });
-    this.graphSummary = h(`span`, this.graphToggle, { cls: `sp-muted sp-gsummary` });
+    span(this.graphToggle, `sp-gtitle`, s(`graphTitle`));
+    this.graphSummary = span(this.graphToggle, `sp-muted sp-gsummary`);
     this.graphToggle.addEventListener(`click`, () => {
       this.graphOpen = !this.graphOpen;
       this.applyGraph();
     });
     if (this.host.openGraphWindow) {
-      const f = h(`button`, bar, { cls: `sp-linkbtn`, text: s(`graphFloat`), title: s(`graphFloatTip`), attrs: { type: `button` } });
-      f.addEventListener(`click`, () => this.floatGraph());
+      btn(bar, `sp-linkbtn`, s(`graphFloat`), () => this.floatGraph(), s(`graphFloatTip`));
     }
-    const t = h(`button`, bar, { cls: `sp-linkbtn is-accent`, text: s(`graphTab`), title: s(`openInTab`), attrs: { type: `button` } });
-    t.addEventListener(`click`, () => {
+    btn(bar, `sp-linkbtn is-accent`, s(`graphTab`), () => {
       const path = this.panel?.currentPath || this.viewPath;
       if (path) this.host.openGraph(path, this.panel?.getDepth() ?? 1, this.getState());
-    });
-    this.graphBody = h(`div`, this.graphZone, { cls: `sp-gbody sp-hidden` });
+    }, s(`openInTab`));
+    this.graphBody = div(this.graphZone, `sp-gbody sp-hidden`);
     this.graphBody.style.setProperty(`--sp-gh`, `${this.graphHeight}px`);
   }
 
