@@ -17,11 +17,11 @@ import type {
   SortKey,
 } from "./types";
 
-export const MAX_CONTENT_CHARS = 400_000;
+const MAX_CONTENT_CHARS = 400_000;
 export const MAX_GRAPH_NODES = 300;
 
 /** Plafond (en caracteres) des textes normalises gardes en memoire pour accelerer les recherches exactes. */
-export const FLAT_CACHE_MAX_CHARS = 60_000_000;
+const FLAT_CACHE_MAX_CHARS = 60_000_000;
 
 interface ParsedQuery {
   terms: string;
@@ -59,7 +59,7 @@ function isSpace(ch: string): boolean {
  * Avec whole, le debut et la fin doivent tomber sur des limites de mot. Sans expression reguliere
  * sur le texte du document : le temps reste lineaire.
  */
-export function hasSequence(hay: string, words: string[], whole: boolean): boolean {
+function hasSequence(hay: string, words: string[], whole: boolean): boolean {
   if (words.length === 0) return true;
   const first = words[0];
   let from = 0;
@@ -82,17 +82,12 @@ export function hasSequence(hay: string, words: string[], whole: boolean): boole
   }
 }
 
-/** Vrai si needle apparait dans hay comme mot entier (ou suite de mots entiers). */
-export function hasWholeWord(hay: string, needle: string): boolean {
-  return hasSequence(hay, needle.split(/\s+/).filter((w) => w.length > 0), true);
-}
-
 function squash(text: string): string {
   return text.replace(/\s+/g, ` `);
 }
 
 /** Texte saisi sans les guillemets : une liste d expressions brutes (casse et accents conserves). */
-export function rawNeedles(query: string): string[] {
+function rawNeedles(query: string): string[] {
   const out: string[] = [];
   const rest = query
     .replace(/"([^"]+)"/g, (_m, p: string) => {

@@ -51,7 +51,7 @@ function isCondition(x: unknown): x is Condition {
 }
 
 /** Ne garde d une condition que des valeurs du bon type : un fichier modifie a la main ne peut pas faire echouer une recherche. */
-export function cleanCondition(c: Condition): Condition {
+function cleanCondition(c: Condition): Condition {
   const str = (v: unknown): string | undefined => (typeof v === `string` ? v : typeof v === `number` || typeof v === `boolean` ? String(v) : undefined);
   const out: Condition = { id: c.id, field: c.field, op: c.op, mode: c.mode };
   const key = str(c.key);

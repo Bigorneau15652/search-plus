@@ -12,6 +12,10 @@ Point de départ, Needle in a haystack 0.14.0 : 250 020 caractères de code, don
 
 Étape 0, Search Plus 0.1.0 (import et nouvelle identité) : 249 956 caractères de code, dont 227 768 hors commentaires ; `styles.css` 34 419 ; `main.js` 194 038 octets. Le remplacement du préfixe `needle-` par `sp-` retire environ 1 100 caractères du code et 1 900 des styles. Cet écart est presque entièrement compensé dans le code par la reprise des réglages de Needle, ajoutée à cette étape (environ 1 000 caractères).
 
+Étape 1, Search Plus 0.1.1 (code, textes et styles inutilisés) : 248 361 caractères de code (226 262 hors commentaires), soit 1 595 de moins qu'à l'étape 0 ; `styles.css` 31 900, soit 2 519 de moins ; `main.js` 192 334 octets, soit 1 704 de moins. Cumulé depuis Needle 0.14.0, le code perd 1 659 caractères (0,7 %), les styles 4 412 (12,1 %) et le fichier livré 2 366 octets (1,2 %). L'étape retire 21 textes de l'interface (en français et en anglais) qui ne servaient plus, trois éléments de code jamais appelés (la fonction `hasWholeWord`, la fonction `emptyState` de `host.ts` et la constante `LOGO_SVG`), 21 mots-clés `export` inutiles, 25 règles de style devenues orphelines et un sélecteur orphelin dans une règle partagée. Le gain est inférieur à l'estimation de l'analyse préalable (environ 3 000 caractères), car le code mort était moins abondant que prévu.
+
+Vérification de non-régression : six états de l'interface (liste, sélection, aperçu, graphique, menu « Nouveau », étoile) ont été capturés dans un navigateur avant et après l'étape. Les captures sont identiques au pixel près.
+
 ## Plan
 
 1. Étape 1 : retirer les textes, styles et exports inutilisés.

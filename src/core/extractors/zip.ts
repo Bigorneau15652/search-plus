@@ -1,8 +1,8 @@
 import { unzipSync } from "fflate";
 
 /** Taille maximale d une entree decompressee (protection contre les archives piegees). */
-export const MAX_ENTRY_BYTES = 40 * 1024 * 1024;
-export const MAX_TOTAL_BYTES = 120 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 40 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 120 * 1024 * 1024;
 
 export function readZipEntries(data: ArrayBuffer | Uint8Array, wanted: (name: string) => boolean): Map<string, string> {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);

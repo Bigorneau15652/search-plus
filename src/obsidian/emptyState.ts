@@ -4,7 +4,7 @@
  * action existante, ce qui reprend sa mise en forme quel que soit le theme.
  */
 
-export const EMPTY_ACTION_ATTR = `data-sp-action`;
+const EMPTY_ACTION_ATTR = `data-sp-action`;
 
 export interface EmptyActionOptions {
   label: string;

@@ -4,7 +4,7 @@ import { KINDS, kindOf, NavHistory, toggleKind, type Kind } from "./graphModel";
 import type { UiHost } from "./host";
 import { s } from "./strings";
 
-export interface PanelInfo {
+interface PanelInfo {
   depth: number;
   linked: number;
   truncated: boolean;

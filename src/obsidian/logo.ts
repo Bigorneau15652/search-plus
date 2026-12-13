@@ -2,5 +2,3 @@
 export const LOGO_ID = `sp-hat`;
 
 export const LOGO_INNER = `<defs><mask id="sp-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="5" stroke-linejoin="round"><path d="M26 51C24 27 36 16 50 16s26 11 24 35z"/><path d="M62 44L92 50 95 55 62 53z"/><path d="M38 44L12 49 9 54 38 53z"/><circle cx="50" cy="13" r="3.4"/></g></mask></defs><g mask="url(#sp-cut)" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="50" cy="60" r="25" stroke-width="7"/><path d="M68 78 86 94" stroke-width="10"/><path d="M36 64a15 15 0 0 0 7 9" stroke-width="3.5" opacity=".75"/></g><g fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M26 51C24 27 36 16 50 16s26 11 24 35z"/><path d="M62 44L92 50 95 55 62 53z"/><path d="M38 44L12 49 9 54 38 53z"/><circle cx="50" cy="13" r="3.4"/></g>`;
-
-export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256" role="img" aria-label="Search Plus">${LOGO_INNER}</svg>`;
