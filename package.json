@@ -1,0 +1,38 @@
+{
+  "name": "search-plus",
+  "version": "0.1.0",
+  "description": "Search Plus : moteur de recherche avance pour Obsidian (titre, tag, signet, dossier, dates, proprietes, liens, contenu des PDF, Word et Excel).",
+  "main": "main.js",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "bench": "vitest run tests/perf.test.ts",
+    "lint": "eslint src",
+    "mesure": "python3 scripts/mesure.py ."
+  },
+  "keywords": [
+    "obsidian",
+    "plugin",
+    "search",
+    "recherche"
+  ],
+  "author": "Bigorneau15652",
+  "license": "MIT",
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "minisearch": "^7.2.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.0.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "obsidian": "latest",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
