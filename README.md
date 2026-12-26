@@ -8,7 +8,7 @@ Advanced search engine for Obsidian: search by name, content, tag, folder, prope
 
 Search Plus est la version allégée de « Needle in a haystack », destinée à la diffusion communautaire. Si « Needle in a haystack » est installé dans le même coffre, Search Plus reprend ses réglages et son dossier de favoris au premier démarrage (lecture unique, sans rien modifier chez Needle). Les deux plugins peuvent rester installés en même temps.
 
-Licence MIT. Statut : version 0.2.1 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
+Licence MIT. Statut : version 0.3.0 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
 
 ## Installation avec BRAT (français)
 
@@ -37,6 +37,12 @@ Un bouton « Rechercher avec Search Plus » est aussi ajouté sur l'écran d'un 
 
 Le panneau compact remplace la recherche de base : lancez la commande « Ouvrir le panneau compact » (ou le bouton dans les réglages du plugin) et, si vous le souhaitez, désactivez le plugin de base « Recherche » dans Paramètres, Plugins de base.
 
+Chaque résultat porte une case à cocher à gauche et un bouton à trois points à droite. Le menu des trois points agit sur ce seul document : renommer (touche F2, le titre devient un champ et l'extension reste verrouillée), déplacer, modifier les tags, modifier les propriétés, ouvrir dans un nouvel onglet, copier le lien interne, mettre à la corbeille. Dès qu'un document est coché, une barre apparaît au-dessus de la liste avec le nombre de documents sélectionnés et les actions en masse. Un clic sur une case en maintenant Maj coche une plage. « Tout sélectionner » coche tous les résultats affichés.
+
+Le renommage en masse combine un chercher-remplacer, un préfixe, un suffixe, un numéro différenciant (valeur de départ, nombre de chiffres, avant ou après le nom) et une date (création, modification ou jour de l'opération, quatre formats, avant ou après le nom). L'aperçu « avant / après » se met à jour à chaque réglage et signale les noms refusés (déjà pris, vides, caractères interdits). La numérotation suit l'ordre de la liste. Le déplacement propose l'arborescence du coffre avec une recherche, la création de dossier, ainsi que le renommage et la suppression d'un dossier (confirmation qui indique le nombre de fichiers concernés). Les tags et les propriétés se modifient dans le bloc de propriétés des notes Markdown, par ajout, remplacement ou suppression. Seule la propriété `tags` du bloc de propriétés est modifiée, les tags écrits dans le texte d'une note ne sont pas touchés. La mise à la corbeille demande une confirmation et indique le nombre de liens internes qui seront rompus.
+
+Les renommages et les déplacements passent par les fonctions d'Obsidian : les liens internes sont mis à jour selon le réglage « Mettre à jour automatiquement les liens internes » d'Obsidian. Un message affiche le résultat avec un bouton « Annuler » qui rétablit la dernière opération (renommage, déplacement, tags ou propriétés) tant qu'Obsidian reste ouvert. La commande « Annuler la dernière modification en masse » fait de même. La mise à la corbeille ne s'annule pas depuis le plugin : les fichiers se récupèrent dans la corbeille choisie dans les réglages d'Obsidian. Les signets ne sont pas modifiables en masse, car Obsidian ne propose pas d'interface publique pour cela. Cette fonction demande Obsidian 1.6.6 ou plus.
+
 Pour que les fichiers `.sketchnote` soient indexés, leur plugin doit être actif. Sinon, activez « Détecter toutes les extensions de fichier » dans Paramètres, Fichiers et liens. À la première ouverture, l'indexation des PDF, Word et Excel peut prendre plusieurs minutes. Les ouvertures suivantes sont beaucoup plus rapides, car le texte extrait est mémorisé localement.
 
 ## Première indexation lente
@@ -57,9 +63,9 @@ Copiez `main.js`, `manifest.json` et `styles.css` (page « Releases » du dépô
 
 ## Confidentialité et divulgations
 
-Disclosures (English): the plugin works entirely offline. It makes no network request, collects no telemetry, shows no ads, requires no account or payment, and reads no file outside your vault. It runs its search index in a Web Worker created from an inline script, and stores extracted document text in the local IndexedDB of Obsidian (clearable in the plugin settings). The only files it writes in your vault are the favorites file (`Recherches.md` in the folder set in the settings) and the optional `.base` exports you request. The source code is open and published under the MIT license.
+Disclosures (English): the plugin works entirely offline. It makes no network request, collects no telemetry, shows no ads, requires no account or payment, and reads no file outside your vault. It runs its search index in a Web Worker created from an inline script, and stores extracted document text in the local IndexedDB of Obsidian (clearable in the plugin settings). Unless you ask for a change, the only files it writes in your vault are the favorites file (`Recherches.md` in the folder set in the settings) and the optional `.base` exports you request. The rename, move, tags, properties and trash actions modify, move or trash your files only after you choose them in the interface, through Obsidian's own file functions, and a confirmation is always shown before anything goes to the trash. The source code is open and published under the MIT license.
 
-Le plugin fonctionne entièrement en local. Il n'effectue aucune connexion réseau et n'envoie aucune donnée. Le texte extrait des documents est mémorisé dans la base IndexedDB locale d'Obsidian. Il peut être vidé dans les réglages du plugin.
+Le plugin fonctionne entièrement en local. Il n'effectue aucune connexion réseau et n'envoie aucune donnée. Il ne modifie, ne déplace ni ne supprime un fichier que sur une action explicite de votre part (renommer, déplacer, modifier les tags ou les propriétés, mettre à la corbeille). Le texte extrait des documents est mémorisé dans la base IndexedDB locale d'Obsidian. Il peut être vidé dans les réglages du plugin.
 
 ## Développement
 
