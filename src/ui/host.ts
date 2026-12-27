@@ -1,3 +1,4 @@
+import type { FileOps, Frontmatter, UndoEntry } from "../core/bulk";
 import type { SearchHub } from "../core/hub";
 import type { SavedSearch } from "../core/favorites";
 import type { Condition, SortDir, SortKey, TextLevel } from "../core/types";
@@ -26,6 +27,26 @@ export interface GraphBus {
   subscribe: (handlers: { select?: (path: string) => void; focus?: (path: string) => void; dock?: () => void }) => () => void;
 }
 
+/** Modifications de fichiers en masse ; absent si l hote ne sait pas le faire. */
+export interface BulkHost {
+  ops: FileOps;
+  /** Tous les chemins du coffre (fichiers et dossiers) en minuscules, pour detecter les noms deja pris. */
+  existingLower: () => Set<string>;
+  /** Dossiers visibles avec le nombre de fichiers qu ils contiennent (sous-dossiers compris). */
+  folders: () => Array<{ path: string; count: number }>;
+  /** Proprietes d une note telles qu Obsidian les a lues ; null si elle n en a pas. */
+  frontMatter: (path: string) => Frontmatter | null;
+  /** Nombre de liens internes qui pointent vers ces fichiers depuis d autres fichiers. */
+  incomingLinks: (paths: string[]) => number;
+  /** Lien interne vers le fichier, ecrit comme le reglage d Obsidian le demande. */
+  linkFor: (path: string) => string;
+  /** Garde la derniere operation pour pouvoir l annuler (une seule). */
+  setUndo: (entry: UndoEntry | null) => void;
+  canUndo: () => boolean;
+  undo: () => Promise<{ restored: number; total: number } | null>;
+  copy: (text: string) => Promise<void>;
+}
+
 /** Ce dont l interface a besoin ; Obsidian le fournit, les tests le simulent. */
 export interface UiHost {
   engine: SearchHub;
@@ -51,6 +72,7 @@ export interface UiHost {
    * Renvoie null si ce type de fichier n a pas d apercu.
    */
   preview?: (el: HTMLElement, path: string) => Promise<PreviewHandle | null>;
+  bulk?: BulkHost;
   exportBase: (content: string, name: string) => Promise<void>;
   /** Fenetre detachee (ecran secondaire) ; absent si l hote ne sait pas le faire. */
   detach?: (state: UiState) => void;

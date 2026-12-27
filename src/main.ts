@@ -8,7 +8,8 @@ import { describeShort } from "./ui/describe";
 import { createBus } from "./ui/bus";
 import { kindOf } from "./ui/graphModel";
 import type { PreviewHandle, UiHost, UiState } from "./ui/host";
-import { s as ui } from "./ui/strings";
+import { s as ui, sf } from "./ui/strings";
+import { makeBulkHost, type UndoState } from "./obsidian/bulkHost";
 import { TextCache } from "./obsidian/cache";
 import { setLanguage, t } from "./obsidian/i18n";
 import { VaultIndexer } from "./obsidian/indexer";
@@ -32,6 +33,7 @@ export default class SearchPlusPlugin extends Plugin {
   private hideTimer: number | null = null;
   private emptyTimer: number | null = null;
   private readonly bus = createBus();
+  private readonly undoState: UndoState = { entry: null };
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -53,6 +55,13 @@ export default class SearchPlusPlugin extends Plugin {
 
     this.addCommand({ id: `open-search`, name: t(`openSearch`), callback: () => this.openSearch() });
     this.addCommand({ id: `open-compact`, name: t(`openCompact`), callback: () => void this.activateCompact() });
+    this.addCommand({
+      id: `undo-bulk`,
+      name: ui(`b_cmdUndo`),
+      callback: () => {
+        void makeBulkHost(this.app, this.undoState).undo().then((r) => new Notice(r ? sf(`b_undoDone`, { n: r.restored, total: r.total }) : ui(`b_undoNone`)));
+      },
+    });
     this.addCommand({ id: `rebuild-index`, name: t(`reindex`), callback: () => void this.rebuild() });
     this.addRibbonIcon(LOGO_ID, t(`openSearch`), () => this.openSearch());
     this.addSettingTab(new SPSettingTab(this.app, this));
@@ -188,6 +197,7 @@ export default class SearchPlusPlugin extends Plugin {
       bus: this.bus,
       graphPointScale: () => this.settings.graphPointSize / 100,
       preview: (el, path) => this.preview(el, path),
+      bulk: makeBulkHost(this.app, this.undoState),
       exportBase: (content, name) => this.exportBase(content, name),
       detach: (state) => void this.detach(state),
       close: closer,

@@ -1,3 +1,4 @@
+import { invalidStem, joinPath, runMoves, splitPath, type RunReport } from "../core/bulk";
 import { cycleMode, isCompleteDate, moveCondition, removeCondition, setMode, shiftCondition } from "../core/conditions";
 import { toBaseFile } from "../core/base";
 import { makeSnippet } from "../core/snippet";
@@ -9,7 +10,8 @@ import { GraphPanel } from "./graphPanel";
 import { kindOf } from "./graphModel";
 import type { PreviewHandle, UiHost, UiState } from "./host";
 import { buildMenu, MENU_WIDTH, opSelect, opsFor, PopoverHost, valueKind, type FilterKind } from "./menus";
-import { s } from "./strings";
+import { isNote, moveDialog, propsDialog, renameDialog, tagsDialog, trashDialog, type BulkCtx } from "./bulkDialogs";
+import { s, sf, sn } from "./strings";
 
 const BADGES: Record<string, string> = { pdf: `PDF`, docx: `DOCX`, xlsx: `XLSX`, pptx: `PPTX`, md: `MD`, sketchnote: `SKETCH`, canvas: `CANVAS`, png: `IMG`, jpg: `IMG`, jpeg: `IMG` };
 const BADGE_KIND: Record<string, string> = { pdf: `pdf`, docx: `doc`, xlsx: `xls`, pptx: `ppt`, md: `md` };
@@ -76,6 +78,11 @@ export class SearchUI {
   private busOff: (() => void) | null = null;
   private timer: number | null = null;
   private lastTerms: string[] = [];
+  private checked = new Set<string>();
+  private lastPick = -1;
+  private selBarEl!: HTMLElement;
+  private toastEl!: HTMLElement;
+  private toastTimer: number | null = null;
 
   constructor(parent: HTMLElement, private readonly host: UiHost, initial?: UiState) {
     this.state = initial ? { ...initial, conditions: [...initial.conditions] } : { query: ``, conditions: [], sort: `relevance`, level: `contains` };
@@ -85,7 +92,7 @@ export class SearchUI {
     void this.refreshFavs();
     this.run();
     // quand l indexation se termine, la liste affichee est recalculee (la selection est conservee si possible)
-    this.unsubscribe = host.engine.onSettled(() => this.run());
+    this.unsubscribe = host.engine.onSettled(() => this.run(true));
     this.busOff =
       host.bus?.subscribe({
         select: (p) => this.showFile(p),
@@ -107,6 +114,7 @@ export class SearchUI {
     this.previewHandle?.dispose();
     this.panel?.destroy();
     if (this.timer !== null) window.clearTimeout(this.timer);
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
     this.flushHistory();
     this.popovers.close();
     this.root.remove();
@@ -168,6 +176,7 @@ export class SearchUI {
 
     this.critEl = h(`div`, this.root, { cls: `sp-crit`, attrs: { role: `toolbar` } });
     this.activeEl = div(this.root, `sp-active`);
+    this.selBarEl = div(this.root, `sp-selbar sp-hidden`);
     const body = div(this.root, `sp-main`);
     this.listEl = h(`div`, body, { cls: `sp-list`, attrs: { role: `listbox` } });
     const right = div(body, `sp-right`);
@@ -175,6 +184,7 @@ export class SearchUI {
     this.previewEl = div(right, `sp-preview`);
     this.buildGraphZone(right);
     this.footEl = div(this.root, `sp-foot`);
+    this.toastEl = h(`div`, this.root, { cls: `sp-toast`, attrs: { role: `status` } });
     this.renderActive();
     this.renderStar();
   }
@@ -641,17 +651,26 @@ export class SearchUI {
   private runToken = 0;
   private unsubscribe: (() => void) | null = null;
 
-  run(): void {
+  /** `keep` : la liste est recalculee apres une mise a jour de l index, les documents coches restent coches. */
+  run(keep = false): void {
     const token = ++this.runToken;
     const req = { query: this.state.query, conditions: this.state.conditions, limit: this.host.maxResults(), sort: this.state.sort, sortDir: this.state.sortDir, textLevel: this.state.level };
     void this.host.engine.search(req).then((res) => {
       // une reponse arrivee apres une recherche plus recente est ignoree
-      if (token === this.runToken) this.showResults(res);
+      if (token === this.runToken) this.showResults(res, keep);
     });
   }
 
-  private showResults(res: SearchResponse): void {
+  private showResults(res: SearchResponse, keep: boolean): void {
     this.hits = res.hits;
+    if (keep) {
+      const here = new Set(res.hits.map((x) => x.doc.path));
+      for (const p of [...this.checked]) if (!here.has(p)) this.checked.delete(p);
+    } else {
+      this.checked.clear();
+    }
+    this.lastPick = -1;
+    this.renderSelBar();
     this.lastTerms = [...new Set(res.hits.flatMap((x) => x.terms))];
     this.selected = this.hits.length > 0 ? 0 : -1;
     this.renderList();
@@ -705,7 +724,18 @@ export class SearchUI {
   }
 
   private renderRow(hit: Hit, i: number): void {
-    const row = h(`div`, this.listEl, { cls: `sp-row` + (i === this.selected ? ` is-selected` : ``), attrs: { role: `option`, "aria-selected": String(i === this.selected), "data-i": String(i) } });
+    const path = hit.doc.path;
+    const on = this.checked.has(path);
+    const row = h(`div`, this.listEl, { cls: `sp-row` + (i === this.selected ? ` is-selected` : ``) + (on ? ` is-checked` : ``), attrs: { role: `option`, "aria-selected": String(i === this.selected), "data-i": String(i) } });
+    const bulk = this.host.bulk;
+    if (bulk) {
+      const cb = h(`input`, row, { cls: `sp-pick`, attrs: { type: `checkbox`, "aria-label": s(`b_pick`) } });
+      cb.checked = on;
+      cb.addEventListener(`click`, (e) => {
+        e.stopPropagation();
+        this.pick(i, cb.checked, e.shiftKey);
+      });
+    }
     badge(row, hit.doc.ext);
     const body = div(row, `sp-body`);
     const head = div(body, `sp-title-row`);
@@ -719,8 +749,15 @@ export class SearchUI {
     if (hit.doc.tags.length) span(meta, `sp-tags`, hit.doc.tags.slice(0, 4).map((t) => `#` + t).join(` `));
     h(`span`, meta, { text: fmtDate(hit.doc.mtime) });
     if (hit.snippet.text) appendHighlighted(div(body, `sp-snippet`), hit.snippet.text, hit.snippet.ranges);
+    if (bulk) {
+      ibtn(row, `sp-ghost sp-iconbtn sp-dots`, s(`b_rowActions`), `more`, 16, (e) => {
+        e.stopPropagation();
+        this.rowMenu(e.currentTarget as HTMLElement, path);
+      });
+    }
     row.addEventListener(`click`, (e) => {
       this.choose(i);
+      this.input.focus({ preventScroll: true });
       if ((e as MouseEvent).detail >= 2) this.openSelected((e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey);
     });
   }
@@ -736,6 +773,218 @@ export class SearchUI {
     rows[i]?.setAttribute(`aria-selected`, `true`);
     if (scroll) (rows[i] as HTMLElement | undefined)?.scrollIntoView?.({ block: `nearest` });
     this.selectionChanged();
+  }
+
+  /* ------------------------------------------------------------ selection et modifications en masse */
+
+  private selectedPaths(): string[] {
+    return this.hits.filter((x) => this.checked.has(x.doc.path)).map((x) => x.doc.path);
+  }
+
+  private pick(i: number, on: boolean, range: boolean): void {
+    const withRange = range && this.lastPick >= 0;
+    const from = withRange ? Math.min(this.lastPick, i) : i;
+    const to = withRange ? Math.max(this.lastPick, i) : i;
+    this.renderUpTo(to + 1);
+    for (let k = from; k <= to; k++) {
+      const p = this.hits[k].doc.path;
+      if (on) this.checked.add(p);
+      else this.checked.delete(p);
+    }
+    this.lastPick = i;
+    this.syncChecks();
+  }
+
+  private setAll(on: boolean): void {
+    this.renderUpTo(this.hits.length);
+    this.checked = on ? new Set(this.hits.map((x) => x.doc.path)) : new Set();
+    this.syncChecks();
+  }
+
+  private syncChecks(): void {
+    const rows = this.listEl.children;
+    for (let k = 0; k < this.rendered; k++) {
+      const r = rows[k] as HTMLElement | undefined;
+      const hit = this.hits[k];
+      if (!r || !hit) continue;
+      const on = this.checked.has(hit.doc.path);
+      r.classList.toggle(`is-checked`, on);
+      const cb = r.querySelector<HTMLInputElement>(`.sp-pick`);
+      if (cb) cb.checked = on;
+    }
+    this.renderSelBar();
+  }
+
+  private bulkCtx(): BulkCtx | null {
+    const bulk = this.host.bulk;
+    if (!bulk) return null;
+    const engine = this.host.engine;
+    return {
+      root: this.root,
+      bulk,
+      info: (paths) =>
+        paths.map((p) => {
+          const d = engine.get(p);
+          return { path: p, ctime: d?.ctime ?? 0, mtime: d?.mtime ?? 0 };
+        }),
+      tagNames: () => [...engine.facets().tags.keys()].sort(),
+      propKeys: () => [...engine.facets().propertyKeys.keys()].sort(),
+      report: (label, r, total) => this.report(label, r, total),
+    };
+  }
+
+  /** Barre au-dessus de la liste : nombre de documents cochés et actions en masse. */
+  private renderSelBar(): void {
+    const n = this.checked.size;
+    clear(this.selBarEl);
+    const ctx = this.bulkCtx();
+    this.selBarEl.classList.toggle(`sp-hidden`, n === 0 || !ctx);
+    if (n === 0 || !ctx) return;
+    const all = h(`input`, this.selBarEl, { cls: `sp-pick`, attrs: { type: `checkbox`, "aria-label": s(`b_all`).replace(`({n})`, ``).trim() } });
+    all.checked = true;
+    all.indeterminate = n < this.hits.length;
+    all.addEventListener(`click`, () => this.setAll(n < this.hits.length));
+    span(this.selBarEl, `sp-selcount`, sn(`b_sel`, n));
+    if (n < this.hits.length) btn(this.selBarEl, `sp-linkbtn`, sf(`b_all`, { n: this.hits.length }), () => this.setAll(true));
+    span(this.selBarEl, `sp-grow`);
+    const actions: Array<[string, (c: BulkCtx, p: string[]) => void, boolean?]> = [
+      [s(`b_rename`), renameDialog],
+      [s(`b_move`), moveDialog],
+      [s(`b_tags`), tagsDialog],
+      [s(`b_props`), propsDialog],
+      [s(`b_trash`), trashDialog, true],
+    ];
+    for (const [label, fn, danger] of actions) btn(this.selBarEl, `sp-btn` + (danger ? ` is-danger` : ``), label, () => fn(ctx, this.selectedPaths()));
+    btn(this.selBarEl, `sp-linkbtn`, s(`b_none`), () => this.setAll(false));
+  }
+
+  /** Menu des trois points d un document : il agit sur ce seul document. */
+  private rowMenu(anchor: HTMLElement, path: string): void {
+    const bulk = this.host.bulk;
+    const ctx = this.bulkCtx();
+    if (!bulk || !ctx) return;
+    const note = isNote(path);
+    this.popovers.show(
+      anchor,
+      (box) => {
+        box.classList.add(`sp-menu`);
+        const item = (label: string, fn: () => void, o: { danger?: boolean; disabled?: boolean; kbd?: string } = {}) => {
+          const b = btn(box, `sp-menu-item` + (o.danger ? ` is-danger` : ``), label, () => {
+            this.popovers.close();
+            fn();
+          }, o.disabled ? s(`b_notNote`) : undefined);
+          if (o.kbd) span(b, `sp-menu-kbd`, o.kbd);
+          if (o.disabled) b.disabled = true;
+        };
+        item(s(`b_m_rename`), () => this.startRename(this.hits.findIndex((x) => x.doc.path === path)), { kbd: `F2` });
+        item(s(`b_m_move`), () => moveDialog(ctx, [path]));
+        item(s(`b_m_tags`), () => tagsDialog(ctx, [path]), { disabled: !note });
+        item(s(`b_m_props`), () => propsDialog(ctx, [path]), { disabled: !note });
+        div(box, `sp-menu-sep`);
+        item(s(`b_m_tab`), () => this.openPath(path, true));
+        item(s(`b_m_link`), () => void bulk.copy(bulk.linkFor(path)).then(() => this.toast(s(`b_linkCopied`))));
+        div(box, `sp-menu-sep`);
+        item(s(`b_m_trash`), () => trashDialog(ctx, [path]), { danger: true });
+      },
+      270,
+      `right`,
+    );
+  }
+
+  /** Renommage direct : le titre devient un champ, l extension reste verrouillee. */
+  private startRename(i: number): void {
+    const bulk = this.host.bulk;
+    const hit = this.hits[i];
+    if (!bulk || !hit) return;
+    this.renderUpTo(i + 1);
+    const row = this.listEl.children[i] as HTMLElement | undefined;
+    const head = row?.querySelector<HTMLElement>(`.sp-title-row`);
+    if (!row || !head || row.querySelector(`.sp-rename`)) return;
+    const path = hit.doc.path;
+    const { folder, stem, ext } = splitPath(path);
+    const existing = bulk.existingLower();
+    const box = div(null, `sp-rename`);
+    head.after(box);
+    head.classList.add(`sp-hidden`);
+    const line = div(box, `sp-rename-line`);
+    const input = h(`input`, line, { cls: `sp-fld-input`, attrs: { type: `text`, spellcheck: `false`, "aria-label": s(`b_rename`) } });
+    input.value = stem;
+    if (ext) span(line, `sp-extpill`, `.` + ext).title = s(`b_extKept`);
+    const msg = div(box, `sp-rename-hint`, s(`b_renameHint`));
+    const target = () => joinPath(folder, ext ? input.value.trim() + `.` + ext : input.value.trim());
+    const problem = (): string => {
+      const v = input.value.trim();
+      const bad = invalidStem(v);
+      if (bad) return s(`b_st_` + bad);
+      const full = target().toLowerCase();
+      return existing.has(full) && full !== path.toLowerCase() ? s(`b_st_conflict`) : ``;
+    };
+    const sync = () => {
+      const p = problem();
+      input.classList.toggle(`is-bad`, p !== ``);
+      msg.textContent = p || s(`b_renameHint`);
+      msg.classList.toggle(`is-bad`, p !== ``);
+    };
+    const stop = () => {
+      box.remove();
+      head.classList.remove(`sp-hidden`);
+    };
+    const commit = () => {
+      if (problem()) return;
+      const to = target();
+      stop();
+      if (to === path) return;
+      const label = s(`b_lbl_rename`);
+      const item = { path, newPath: to, from: path, to, status: `ok` as const };
+      void runMoves(bulk.ops, [item], label).then((r) => this.report(label, r, 1));
+    };
+    input.addEventListener(`input`, sync);
+    input.addEventListener(`keydown`, (e) => {
+      e.stopPropagation();
+      if (e.key === `Enter`) {
+        e.preventDefault();
+        commit();
+      } else if (e.key === `Escape`) {
+        e.preventDefault();
+        stop();
+      }
+    });
+    input.addEventListener(`click`, (e) => e.stopPropagation());
+    box.addEventListener(`click`, (e) => e.stopPropagation());
+    input.focus();
+    input.select();
+  }
+
+  /** Message de fin d operation avec le bouton Annuler ; la liste se recalcule apres la mise a jour de l index. */
+  private report(label: string, r: RunReport, total: number): void {
+    this.host.bulk?.setUndo(r.undo);
+    for (const f of r.failed) console.warn(`Search Plus : ${label} impossible pour ${f.path} : ${f.error}`);
+    let text = sf(`b_toast`, { label, done: r.done, total });
+    if (r.skipped) text += sf(`b_toastSkip`, { n: r.skipped });
+    if (r.failed.length) text += sf(`b_toastFail`, { n: r.failed.length });
+    this.checked.clear();
+    this.syncChecks();
+    this.toast(text, r.undo !== null);
+    this.refreshLater();
+  }
+
+  private refreshLater(): void {
+    window.setTimeout(() => this.run(true), 1500);
+  }
+
+  private toast(text: string, undoable = false): void {
+    clear(this.toastEl);
+    span(this.toastEl, `sp-toast-text`, text);
+    if (undoable && this.host.bulk?.canUndo()) btn(this.toastEl, `sp-btn is-primary`, s(`b_undo`), () => void this.undoLast());
+    this.toastEl.classList.add(`is-on`);
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove(`is-on`), 12000);
+  }
+
+  private async undoLast(): Promise<void> {
+    const r = await this.host.bulk?.undo();
+    this.toast(r ? sf(`b_undoDone`, { n: r.restored, total: r.total }) : s(`b_undoNone`));
+    this.refreshLater();
   }
 
   private openSelected(newTab: boolean): void {
@@ -754,6 +1003,9 @@ export class SearchUI {
     } else if (e.key === `Enter`) {
       e.preventDefault();
       this.openSelected(e.ctrlKey || e.metaKey);
+    } else if (e.key === `F2` && this.host.bulk) {
+      e.preventDefault();
+      this.startRename(this.selected);
     } else if (e.key === `Escape` && this.popovers.isOpen()) {
       e.stopPropagation();
       this.popovers.close();
