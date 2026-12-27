@@ -7,8 +7,8 @@ export interface HOpts {
 }
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element | null, opts: HOpts = {}): HTMLElementTagNameMap[K] {
-  const doc = parent?.ownerDocument ?? activeDocument;
-  const e = doc.createElement(tag);
+  // createEl d Obsidian cree l element dans la bonne fenetre, y compris une fenetre detachee.
+  const e = parent ? parent.createEl(tag) : createEl(tag);
   if (opts.cls) e.className = opts.cls;
   if (opts.text !== undefined) e.textContent = opts.text;
   if (opts.title) e.title = opts.title;

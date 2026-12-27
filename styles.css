@@ -10,7 +10,7 @@
 .sp-modal { width: min(1180px, 94vw); max-width: 94vw; height: min(860px, 88vh); padding: 0; overflow: hidden; }
 .sp-modal .modal-close-button { display: none; }
 .sp-modal-content { height: 100%; padding: 0; }
-.sp-view { padding: 0 !important; }
+.workspace-leaf-content .view-content.sp-view { padding: 0; }
 
 .sp-ui { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--text-normal); font-size: var(--font-ui-small); }
 .sp-ui button, .sp-compact button { font-family: inherit; }
@@ -19,7 +19,11 @@
 
 .sp-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--background-modifier-border); flex: none; }
 .sp-bar-icon { display: flex; color: var(--interactive-accent); }
-.sp-input { flex: 1; min-width: 0; background: transparent !important; border: 0 !important; box-shadow: none !important; font-size: var(--font-ui-large); color: var(--text-normal); padding: 4px 0; }
+.sp-input { flex: 1; min-width: 0; font-size: var(--font-ui-large); color: var(--text-normal); padding: 4px 0; }
+/* Aucun cadre ni fond autour du champ, meme au survol ou a la saisie : la specificite renforcee remplace toute surcharge forcee. */
+input.sp-input.sp-input.sp-input,
+input.sp-input.sp-input.sp-input:is(:hover, :focus, :focus-visible, :active) { background: transparent; border: 0; box-shadow: none; }
+input.sp-input.sp-input.sp-input:is(:focus, :focus-visible) { outline: none; }
 .sp-ghost { background: transparent; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); color: var(--text-muted); padding: 4px 10px; cursor: pointer; box-shadow: none; height: auto; }
 .sp-ghost:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .sp-iconbtn { display: flex; align-items: center; padding: 6px; }
@@ -168,7 +172,6 @@
 .sp-c-top { display: flex; align-items: center; justify-content: space-between; }
 .sp-c-title { font-weight: 600; }
 .sp-c-bar { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--interactive-accent); border-radius: var(--radius-m); background: var(--background-primary); }
-.sp-c-bar .sp-input:focus, .sp-c-bar .sp-input:focus-visible { outline: none !important; }
 .sp-c-bar .sp-input { font-size: var(--font-ui-medium); }
 .sp-c-quick { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .sp-c-quick .sp-linkbtn { color: var(--text-accent); font-size: var(--font-ui-small); font-weight: 500; }
@@ -185,18 +188,23 @@
 .sp-g-ctl .sp-seg { margin: 0; }
 
 /* Pastilles : aucun filet ni fond gris a l interieur, quel que soit le theme Obsidian. */
-.sp-chip button.sp-chip-body,
-.sp-chip button.sp-chip-more,
-.sp-chip button.sp-chip-mode {
+.sp-chip.sp-chip button.sp-chip-body.sp-chip-body,
+.sp-chip.sp-chip button.sp-chip-more.sp-chip-more,
+.sp-chip.sp-chip button.sp-chip-mode.sp-chip-mode,
+.sp-chip.sp-chip button.sp-chip-body.sp-chip-body:is(:hover, :focus, :focus-visible, :active),
+.sp-chip.sp-chip button.sp-chip-more.sp-chip-more:is(:hover, :focus, :focus-visible, :active),
+.sp-chip.sp-chip button.sp-chip-mode.sp-chip-mode:is(:hover, :focus, :focus-visible, :active) {
   -webkit-appearance: none;
   appearance: none;
-  border: 0 !important;
+  border: 0;
   outline-offset: 1px;
-  box-shadow: none !important;
+  box-shadow: none;
 }
-.sp-chip button.sp-chip-body,
-.sp-chip button.sp-chip-more { background: transparent !important; }
-.sp-chip button.sp-chip-more:hover { background: var(--background-modifier-hover) !important; }
+.sp-chip.sp-chip button.sp-chip-body.sp-chip-body,
+.sp-chip.sp-chip button.sp-chip-more.sp-chip-more,
+.sp-chip.sp-chip button.sp-chip-body.sp-chip-body:is(:hover, :focus, :focus-visible, :active),
+.sp-chip.sp-chip button.sp-chip-more.sp-chip-more:is(:focus, :focus-visible, :active) { background: transparent; }
+.sp-chip.sp-chip button.sp-chip-more.sp-chip-more:hover { background: var(--background-modifier-hover); }
 .sp-chip button.sp-chip-body { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 2px; height: auto; line-height: 1.2; }
 .sp-cp-field { font-weight: 400; color: var(--text-muted); }
 .sp-cp-op { font-style: italic; font-weight: 400; color: var(--text-muted); }
@@ -225,7 +233,8 @@
 .sp-pop.sp-pop-hist { max-height: min(86vh, 640px); }
 .sp-pop-hist .sp-hist-row { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: var(--radius-s); }
 .sp-pop-hist .sp-hist-row:hover { background: var(--background-modifier-hover); }
-.sp-pop-hist button.sp-bare { -webkit-appearance: none; appearance: none; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; height: auto; min-height: 0; text-align: left; cursor: pointer; color: inherit; }
+.sp-pop-hist.sp-pop-hist button.sp-bare.sp-bare,
+.sp-pop-hist.sp-pop-hist button.sp-bare.sp-bare:is(:hover, :focus, :focus-visible, :active) { -webkit-appearance: none; appearance: none; background: transparent; border: 0; box-shadow: none; padding: 0; height: auto; min-height: 0; text-align: left; cursor: pointer; color: inherit; }
 .sp-pop-hist button.sp-hist-label { flex: 1; min-width: 0; display: block; }
 .sp-hist-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; white-space: normal; overflow-wrap: break-word; }
 .sp-hist-text strong { font-weight: 700; color: var(--text-normal); }
@@ -264,10 +273,6 @@
   overflow: auto;
 }
 
-/* Masquage d un element sans style en ligne */
-.sp-hidden {
-  display: none !important;
-}
 
 
 /* Volet de droite : onglets Informations et Apercu */
@@ -472,7 +477,8 @@
 .sp-proprow { display: flex; gap: 8px; align-items: flex-end; }
 .sp-rowdel { flex: none; margin-bottom: 2px; }
 .sp-trashlist { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
-.sp-hidden { display: none !important; }
+/* Masquage d un element sans style en ligne : specificite renforcee, placee en fin de fichier pour l emporter sur les autres regles. */
+.sp-hidden.sp-hidden.sp-hidden.sp-hidden { display: none; }
 .sp-dialog .sp-menu { width: 250px; }
 .sp-dlg-banner.is-info { background: var(--background-modifier-hover); border-color: var(--background-modifier-border); color: var(--text-muted); }
 @media (max-width: 760px) {

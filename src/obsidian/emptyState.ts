@@ -20,7 +20,7 @@ export function addEmptyStateAction(root: HTMLElement, o: EmptyActionOptions): b
   if (list.querySelector(`[${EMPTY_ACTION_ATTR}]`)) return true;
 
   const template = list.querySelector<HTMLElement>(`.empty-state-action`);
-  const el = template ? (template.cloneNode(true) as HTMLElement) : root.ownerDocument.createElement(`div`);
+  const el = template ? (template.cloneNode(true) as HTMLElement) : list.createDiv();
   if (!template) el.classList.add(`empty-state-action`);
   el.setAttribute(EMPTY_ACTION_ATTR, `1`);
   for (const attr of [`data-command-id`, `data-command`, `id`]) el.removeAttribute(attr);
@@ -48,8 +48,7 @@ export function addEmptyStateAction(root: HTMLElement, o: EmptyActionOptions): b
     o.setIcon(host, o.icon);
   } else {
     svg?.remove();
-    const span = root.ownerDocument.createElement(`span`);
-    span.classList.add(`sp-empty-icon`);
+    const span = el.createSpan({ cls: `sp-empty-icon` });
     el.prepend(span);
     o.setIcon(span, o.icon);
   }
