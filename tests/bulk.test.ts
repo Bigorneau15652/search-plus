@@ -66,19 +66,19 @@ describe(`plan de renommage`, () => {
     o.numbering = { on: true, start: 1, digits: 2, position: `after` };
     o.find = `Audit`;
     o.replace = `Bilan`;
+    o.separator = ` - `;
     const plan = renamePlan(files, o, none);
     expect(plan.map((p) => p.to)).toEqual([`2026-11-12 - Bilan B - 01.pdf`, `2026-10-02 - Plan - 02.md`, `2026-11-12 - Contrat - 03.docx`]);
     expect(plan.every((p) => p.status === `ok`)).toBe(true);
     expect(plan[0].newPath).toBe(`Energie/2026-11-12 - Bilan B - 01.pdf`);
   });
 
-  it(`remplace tout le nom et numerote avec un espace`, () => {
+  it(`remplace tout le nom et garde l espace tape avant le numero`, () => {
     const o = defaultRenameOptions();
     o.whole = true;
-    o.name = `Saint-Charles`;
+    o.name = `Saint-Charles `;
     o.find = `Audit`;
     o.numbering.on = true;
-    o.separator = ` `;
     expect(renamePlan(files, o, none).map((p) => p.to)).toEqual([`Saint-Charles 01.pdf`, `Saint-Charles 02.md`, `Saint-Charles 03.docx`]);
     o.numbering.start = 99;
     expect(renamePlan(files, o, none).map((p) => p.to)[0]).toBe(`Saint-Charles 099.pdf`);
@@ -96,6 +96,7 @@ describe(`plan de renommage`, () => {
   it(`utilise la date de creation ou du jour`, () => {
     const o = defaultRenameOptions();
     o.date = { on: true, source: `created`, format: `DD-MM-YYYY`, position: `after` };
+    o.separator = ` - `;
     expect(renamePlan([file(`a.md`)], o, none)[0].to).toBe(`a - 01-10-2026.md`);
     o.date.source = `today`;
     expect(renamePlan([file(`a.md`)], o, none, day(2027, 1, 5))[0].to).toBe(`a - 05-01-2027.md`);

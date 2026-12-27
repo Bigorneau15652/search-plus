@@ -146,6 +146,7 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
   checkbox(g0, s(`b_rn_wholeOn`), o.whole, (v) => setWhole(v));
   const nameField = textField(row(g0), s(`b_rn_newName`), o.name, (v) => ((o.name = v), refresh()));
   nameField.disabled = true;
+  div(g0, `sp-dlg-note`, s(`b_rn_nameHelp`));
 
   const g1 = group(form, s(`b_rn_find`));
   const r1 = row(g1);

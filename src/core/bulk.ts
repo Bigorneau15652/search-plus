@@ -33,7 +33,7 @@ export const defaultRenameOptions = (): RenameOptions => ({
   suffix: ``,
   numbering: { on: false, start: 1, digits: 2, position: `after` },
   date: { on: false, source: `modified`, format: `YYYY-MM-DD`, position: `before` },
-  separator: ` - `,
+  separator: ``,
 });
 
 type PlanStatus = `ok` | `same` | `conflict` | `empty` | `chars` | `dot` | `long`;
@@ -89,7 +89,7 @@ export function invalidStem(stem: string, previous = ``): `empty` | `chars` | `d
 }
 
 function composeStem(stem: string, f: FileInfo, index: number, digits: number, o: RenameOptions, now: number): string {
-  const base = o.whole ? o.name.trim() : replaceAll(stem, o.find, o.replace, o.matchCase);
+  const base = o.whole ? o.name : replaceAll(stem, o.find, o.replace, o.matchCase);
   const before: string[] = [];
   const after: string[] = [];
   if (o.date.on) {
