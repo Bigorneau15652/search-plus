@@ -14,6 +14,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -36,6 +38,15 @@ jobs:
             echo "La version ${TAG} ne correspond pas a manifest.json (${V})"
             exit 1
           fi
+      # Attestation de provenance : elle permet de verifier que les fichiers publies
+      # ont bien ete construits par ce workflow, a partir de ce depot.
+      - name: Attester la provenance des fichiers
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
       - name: Creer la publication
         env:
           GH_TOKEN: ${{ github.token }}

@@ -306,11 +306,7 @@ export default class SearchPlusPlugin extends Plugin {
         if (file.stat.size > 1_500_000) return fail();
         await MarkdownRenderer.render(this.app, await this.app.vault.cachedRead(file), el, path, comp);
       } else if (kindOf(ext) === `img`) {
-        const img = el.ownerDocument.createElement(`img`);
-        img.src = this.app.vault.getResourcePath(file);
-        img.alt = file.basename;
-        img.className = `sp-pv-img`;
-        el.appendChild(img);
+        el.createEl(`img`, { cls: `sp-pv-img`, attr: { src: this.app.vault.getResourcePath(file), alt: file.basename } });
       } else if (ext === `pdf` && !/[[\]|#^]/.test(path)) {
         await MarkdownRenderer.render(this.app, `![[` + path + `]]`, el, path, comp);
       } else {

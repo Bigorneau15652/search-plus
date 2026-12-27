@@ -83,3 +83,11 @@ Le code est relu à chaque vérification automatique avec l'outil d'analyse empl
 La consommation de mémoire reste dominée par l'index et le texte complet des documents : 132 mégaoctets pour 71 millions de caractères dans la mesure ci-dessus, davantage pour un coffre dont le texte extrait dépasserait quelques centaines de millions de caractères. Deux pistes ont été essayées sur Needle puis abandonnées après mesure (compression du texte en mémoire et réduction du cache de texte normalisé). L'enregistrement de l'index sur disque a été écarté.
 
 Le comportement sur mobile n'a jamais été vérifié : le plugin y fonctionne sans processus séparé et sans extraction des PDF par défaut, mais aucun essai n'a été fait sur téléphone ou tablette. Les protections ne couvrent pas un attaquant qui pourrait déjà exécuter du code dans Obsidian, ce qui est le cas de tout plugin installé dans le coffre. L'étape 4 du plan d'allègement (code de liaison avec Obsidian et styles) n'a pas été réalisée, à la demande du propriétaire du dépôt. Elle aurait apporté au plus quelques milliers de caractères.
+
+## Version 0.3.1 : avertissements du répertoire communautaire
+
+Le contrôle automatique du répertoire communautaire d'Obsidian ne signalait aucune erreur sur la version 0.3.0, seulement des avertissements et des recommandations. Cette version en traite trois sans modifier le comportement.
+
+La création des éléments de l'interface passe par les fonctions d'Obsidian (createEl, createDiv, createSpan), qui placent l'élément dans la bonne fenêtre, y compris une fenêtre détachée. Les déclarations de style forcées ont été remplacées par une spécificité renforcée des sélecteurs, ce qui évite que les styles par défaut d'Obsidian ou d'un thème ne réapparaissent au survol ou à la saisie. Les fichiers publiés sont désormais accompagnés d'une attestation de provenance GitHub : elle permet de vérifier, avec la commande gh attestation verify, qu'ils ont été construits par le workflow de publication à partir de ce dépôt.
+
+Un avertissement reste ouvert : les réglages utilisent encore la méthode display, déclarée obsolète depuis Obsidian 1.13 au profit d'une définition déclarative. Cette méthode reste fonctionnelle. Son seul effet est que les réglages du plugin n'apparaissent pas dans la recherche de la fenêtre des réglages d'Obsidian.
