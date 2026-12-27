@@ -29,11 +29,16 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, parent: Element
 export const div = (parent: Element | null, cls?: string, text?: string): HTMLDivElement => h(`div`, parent, { cls, text });
 export const span = (parent: Element | null, cls?: string, text?: string): HTMLSpanElement => h(`span`, parent, { cls, text });
 
+/** Sur telephone et tablette, le clavier ne s ouvre que si l utilisateur touche un champ : pas de focus automatique. */
+export function autoFocus(el: HTMLElement): void {
+  if (!el.closest(`.sp-touch`)) el.focus();
+}
+
 export function clear(e: Element): void {
   e.replaceChildren();
 }
 
-export type IconName = `search` | `chevron` | `close` | `more` | `star` | `starOutline` | `sort` | `check` | `plus` | `popout` | `graph` | `bookmark` | `edit` | `trash` | `list`;
+export type IconName = `search` | `chevron` | `close` | `more` | `star` | `starOutline` | `sort` | `check` | `plus` | `popout` | `graph` | `bookmark` | `edit` | `trash` | `list` | `back`;
 
 export function icon(parent: Element, name: IconName, size = 14): SVGElement {
   const doc = parent.ownerDocument;
@@ -48,6 +53,7 @@ export function icon(parent: Element, name: IconName, size = 14): SVGElement {
   svg.setAttribute(`stroke-linejoin`, `round`);
   svg.setAttribute(`aria-hidden`, `true`);
   const paths: Record<string, string> = {
+    back: `M15 18l-6-6 6-6`,
     search: `M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4`,
     chevron: `M6 9l6 6 6-6`,
     close: `M6 6l12 12M18 6L6 18`,

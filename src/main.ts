@@ -30,6 +30,8 @@ export default class SearchPlusPlugin extends Plugin {
   private cache!: TextCache;
   private statusEl: HTMLElement | null = null;
   private ready = false;
+  /** Vrai des que les changements du coffre sont suivis (avant meme la fin de la premiere indexation). */
+  private watching = false;
   private hideTimer: number | null = null;
   private emptyTimer: number | null = null;
   private readonly bus = createBus();
@@ -41,9 +43,9 @@ export default class SearchPlusPlugin extends Plugin {
     addIcon(LOGO_ID, LOGO_INNER);
 
     // la recherche tourne dans un processus separe sur ordinateur ; sur mobile elle reste sur le fil principal
-    const made = createBackend(!Platform.isMobile);
-    this.engine = new SearchHub(made.backend);
-    made.backend.onDead?.(() => this.fallBackToMainThread());
+    const backend = createBackend(!Platform.isMobile);
+    this.engine = new SearchHub(backend);
+    backend.onDead?.(() => this.fallBackToMainThread());
     this.cache = new TextCache(`search-plus:` + this.app.vault.getName());
     await this.cache.open();
     this.indexer = new VaultIndexer(this.app, this.engine, this.cache, () => this.settings, (p) => this.showProgress(p.done, p.total), (path) => path === this.favoritesPath());
@@ -69,16 +71,17 @@ export default class SearchPlusPlugin extends Plugin {
 
     this.registerEvent(this.app.vault.on(`create`, (f) => this.onFile(f)));
     this.registerEvent(this.app.vault.on(`modify`, (f) => this.onFile(f)));
-    this.registerEvent(this.app.vault.on(`delete`, (f) => this.ready && this.indexer.removePath(f.path)));
+    this.registerEvent(this.app.vault.on(`delete`, (f) => this.watching && this.indexer.removePath(f.path)));
     this.registerEvent(
       this.app.vault.on(`rename`, (f, old) => {
-        if (!this.ready) return;
+        if (!this.watching) return;
         this.indexer.removePath(old);
         this.onFile(f);
       }),
     );
     // tags, proprietes, titres et liens : mis a jour quand Obsidian a fini d analyser la note
-    this.registerEvent(this.app.metadataCache.on(`resolve`, (f) => this.ready && this.indexer.refreshMeta(f)));
+    // pendant la premiere indexation, seules les notes deja indexees sont rafraichies (les autres vont l etre)
+    this.registerEvent(this.app.metadataCache.on(`resolve`, (f) => (this.ready || this.engine.has(f.path)) && this.indexer.refreshMeta(f)));
 
     // bouton de recherche sur l ecran des nouveaux onglets vides
     this.registerEvent(this.app.workspace.on(`active-leaf-change`, () => this.scheduleEmptyStateButtons()));
@@ -127,6 +130,7 @@ export default class SearchPlusPlugin extends Plugin {
 
   private async start(): Promise<void> {
     await this.indexer.loadCache();
+    this.watching = true;
     await this.runIndexing();
     this.ready = true;
     for (const leaf of this.app.workspace.getLeavesOfType(COMPACT_TYPE)) {
@@ -173,7 +177,7 @@ export default class SearchPlusPlugin extends Plugin {
   }
 
   private onFile(f: TAbstractFile): void {
-    if (!this.ready || !(f instanceof TFile)) return;
+    if (!this.watching || !(f instanceof TFile)) return;
     this.indexer.schedule(f);
   }
 
@@ -199,7 +203,9 @@ export default class SearchPlusPlugin extends Plugin {
       preview: (el, path) => this.preview(el, path),
       bulk: makeBulkHost(this.app, this.undoState),
       exportBase: (content, name) => this.exportBase(content, name),
-      detach: (state) => void this.detach(state),
+      detach: Platform.isMobile ? undefined : (state) => void this.detach(state),
+      phone: Platform.isPhone,
+      touch: Platform.isMobile,
       close: closer,
       openAdvanced: (state) => this.openSearch(state),
     };
@@ -243,7 +249,7 @@ export default class SearchPlusPlugin extends Plugin {
       });
     }
     void ws.revealLeaf(leaf);
-    leaf.view.containerEl.querySelector<HTMLInputElement>(`.sp-input`)?.focus();
+    if (!Platform.isMobile) leaf.view.containerEl.querySelector<HTMLInputElement>(`.sp-input`)?.focus();
   }
 
   /** Au demarrage : ouvre la recherche si le reglage le demande et si elle n est pas deja la (onglet restaure). */

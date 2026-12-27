@@ -31,7 +31,7 @@ export const defaultRenameOptions = (): RenameOptions => ({
   separator: ` - `,
 });
 
-export type PlanStatus = `ok` | `same` | `conflict` | `empty` | `chars` | `dot` | `long`;
+type PlanStatus = `ok` | `same` | `conflict` | `empty` | `chars` | `dot` | `long`;
 
 export interface PlanItem {
   path: string;
@@ -240,7 +240,7 @@ export function applyPropOps(fm: Frontmatter, ops: PropOp[]): FmChange | null {
   return changed.length ? { before: changed } : null;
 }
 
-export function restoreKeys(fm: Frontmatter, before: Array<[string, unknown]>): void {
+function restoreKeys(fm: Frontmatter, before: Array<[string, unknown]>): void {
   for (const [k, v] of before) {
     if (v === undefined) delete fm[k];
     else fm[k] = clone(v);
@@ -260,7 +260,7 @@ export interface FileOps {
 
 export type UndoEntry =
   | { kind: `move`; label: string; moves: Array<{ from: string; to: string }> }
-  | { kind: `props`; label: string; edits: Array<{ path: string; before: Array<[string, unknown]> }> };
+  | { kind: `props`; label: string; edits: Array<{ path: string; before: Array<[string, unknown]>; after: unknown[] }> };
 
 export interface RunReport {
   done: number;
@@ -293,16 +293,17 @@ export async function runMoves(ops: FileOps, plan: PlanItem[], label: string): P
 
 /** Modifie les proprietes de chaque note ; `change` renvoie null quand la note n a rien a changer. */
 export async function runEdits(ops: FileOps, paths: string[], change: (fm: Frontmatter) => FmChange | null, label: string): Promise<RunReport> {
-  const edits: Array<{ path: string; before: Array<[string, unknown]> }> = [];
+  const edits: Array<{ path: string; before: Array<[string, unknown]>; after: unknown[] }> = [];
   const failed: RunReport[`failed`] = [];
   let skipped = 0;
   for (const path of paths) {
     try {
-      const box: { v: FmChange | null } = { v: null };
+      const box: { v: FmChange | null; after: unknown[] } = { v: null, after: [] };
       await ops.editFrontMatter(path, (fm) => {
         box.v = change(fm);
+        box.after = box.v?.before.map(([k]) => clone(fm[k])) ?? [];
       });
-      if (box.v) edits.push({ path, before: box.v.before });
+      if (box.v) edits.push({ path, before: box.v.before, after: box.after });
       else skipped++;
     } catch (e) {
       failed.push({ path, error: message(e) });
@@ -342,8 +343,15 @@ export async function undoEntry(ops: FileOps, entry: UndoEntry): Promise<{ resto
   } else {
     for (const e of entry.edits) {
       try {
-        await ops.editFrontMatter(e.path, (fm) => restoreKeys(fm, e.before));
-        restored++;
+        let kept = 0;
+        await ops.editFrontMatter(e.path, (fm) => {
+          // une propriete modifiee depuis l operation garde sa nouvelle valeur
+          const untouched = e.before.filter(([k], i) => same(fm[k], e.after[i]));
+          kept = e.before.length - untouched.length;
+          restoreKeys(fm, untouched);
+        });
+        if (kept) failed++;
+        else restored++;
       } catch {
         failed++;
       }

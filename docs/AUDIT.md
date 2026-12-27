@@ -97,3 +97,11 @@ Un avertissement reste ouvert : les réglages utilisent encore la méthode displ
 Deux relectures de la version 0.3.1 ont relevé des défauts, corrigés dans la version 0.4.0. Le fichier des favoris est relu avec des fins de ligne Windows et le texte ajouté à la main y est conservé. « Remplacer » par une valeur vide demande confirmation. Une opération sans rien à annuler ne fait plus perdre l'annulation précédente. Une seule modification en masse s'exécute à la fois, avec sa progression. La mise à jour de l'index ne déplace plus la sélection et n'efface plus un renommage en cours. La confirmation de suppression nomme le réglage d'Obsidian et liste aussi le contenu d'un dossier avec les liens qui seront rompus. Les tags vides sont ignorés, les caractères `# ^ [ ]` ne peuvent plus être ajoutés à un nom et l'extension `.excalidraw.md` est conservée entière. Un fichier illisible, par exemple indisponible sur OneDrive, n'est plus mémorisé comme vide.
 
 Les règles de calcul sont couvertes par les tests. Les comportements de l'interface ont été essayés dans un navigateur avec un coffre fictif et non dans Obsidian.
+
+## Version 0.4.1 : vue téléphone et fin des points de l'audit
+
+Sur téléphone, l'interface a été revue : liste en plein écran, barre réduite au champ de recherche et à un menu, critères sur une ligne, fiche du document en plein écran, menus en bas de l'écran. Sur téléphone et tablette, le clavier ne s'ouvre plus automatiquement.
+
+Les corrections restantes de l'audit de la version 0.3.1 sont incluses. L'annulation d'une modification de propriétés ou de tags ne remplace plus une valeur changée depuis : la note est alors signalée comme non restaurée. Sur mobile, la liste se met à jour après l'indexation. Un fichier supprimé ou renommé pendant sa lecture n'est plus réindexé sous son ancien nom. Les menus s'ouvrent vers le haut quand la place manque. Le graphique se zoome à deux doigts. Du code inutilisé et une dépendance de développement ont été retirés.
+
+Ces comportements ont été essayés dans un navigateur avec un écran tactile simulé et un coffre fictif, non dans Obsidian. La place laissée à la barre d'outils d'Obsidian en bas de l'écran reste à confirmer sur un appareil réel.

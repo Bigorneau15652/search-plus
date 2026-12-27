@@ -282,6 +282,16 @@ describe(`execution et annulation`, () => {
     expect(files.get(`n3.md`)).toEqual({});
   });
 
+  it(`l annulation conserve une valeur modifiee depuis et la signale`, async () => {
+    const { ops, files } = fake();
+    files.set(`n1.md`, { statut: `x`, lot: `1` });
+    const rep = await runEdits(ops, [`n1.md`], (fm) => applyPropOps(fm, [{ key: `statut`, action: `set`, value: `y` }, { key: `lot`, action: `set`, value: `2` }]), `Propriétés`);
+    files.get(`n1.md`)!.statut = `saisi ensuite`;
+    const res = await undoEntry(ops, rep.undo!);
+    expect(files.get(`n1.md`)).toEqual({ statut: `saisi ensuite`, lot: `1` });
+    expect(res).toEqual({ restored: 0, failed: 1 });
+  });
+
   it(`compte les notes sans changement comme ignorees et ne cree pas d annulation vide`, async () => {
     const { ops, files } = fake();
     files.set(`n1.md`, { tags: [`a`] });

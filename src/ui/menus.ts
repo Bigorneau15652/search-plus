@@ -1,7 +1,7 @@
 import { addCondition, isCompleteDate, makeCondition, removeCondition, removeFamily } from "../core/conditions";
 import { fold, stripHash } from "../core/normalize";
 import type { Condition, Field, Op, SearchResponse } from "../core/types";
-import { btn, clear, div, h, icon, span } from "./dom";
+import { autoFocus, btn, clear, div, h, icon, span } from "./dom";
 import type { UiHost, UiState } from "./host";
 import { opText, opTip } from "./describe";
 import { s } from "./strings";
@@ -75,9 +75,10 @@ export function valueKind(field: Field, op: Op): ValueKind {
 export class PopoverHost {
   private box: HTMLElement | null = null;
   private anchor: HTMLElement | null = null;
+  private dim: HTMLElement | null = null;
   private onDown = (ev: Event) => {
     const t = ev.target as Node | null;
-    if (!this.box || !t) return;
+    if (!this.box || !t || t === this.dim) return;
     if (this.box.contains(t) || this.anchor?.contains(t)) return;
     this.close();
   };
@@ -93,21 +94,38 @@ export class PopoverHost {
     this.close();
     if (same) return;
     this.anchor = anchor;
-    const box = h(`div`, this.root, { cls: `sp-pop`, attrs: { role: `dialog` } });
+    // sur telephone, chaque menu est un panneau en bas de l ecran, au-dessus d un voile
+    const sheet = this.root.closest(`.sp-phone`) !== null;
+    if (sheet) {
+      (this.root.ownerDocument.activeElement as HTMLElement | null)?.blur();
+      this.dim = div(this.root, `sp-dim`);
+      this.dim.addEventListener(`click`, () => this.close());
+    }
+    const box = h(`div`, this.root, { cls: sheet ? `sp-pop sp-sheet` : `sp-pop`, attrs: { role: `dialog` } });
     const a = anchor.getBoundingClientRect();
     const r = this.root.getBoundingClientRect();
-    box.style.width = width + `px`;
-    const wanted = align === `right` ? a.right - r.left - width : a.left - r.left;
-    box.style.left = Math.max(8, Math.min(wanted, r.width - width - 8)) + `px`;
-    box.style.top = a.bottom - r.top + 6 + `px`;
+    if (!sheet) {
+      box.style.width = width + `px`;
+      const wanted = align === `right` ? a.right - r.left - width : a.left - r.left;
+      box.style.left = Math.max(8, Math.min(wanted, r.width - width - 8)) + `px`;
+      box.style.top = a.bottom - r.top + 6 + `px`;
+    }
     this.box = box;
     build(box);
+    const height = box.offsetHeight;
+    if (!sheet && a.bottom - r.top + 6 + height > r.height - 8) {
+      // pas assez de place en dessous : le menu s ouvre vers le haut
+      const above = a.top - r.top - 6 - height;
+      box.style.top = Math.max(8, above >= 8 ? above : r.height - 8 - height) + `px`;
+    }
     this.root.ownerDocument.addEventListener(`pointerdown`, this.onDown, true);
     anchor.setAttribute(`aria-expanded`, `true`);
   }
 
   close(): void {
-    if (this.box) this.box.remove();
+    this.box?.remove();
+    this.dim?.remove();
+    this.dim = null;
     this.anchor?.setAttribute(`aria-expanded`, `false`);
     this.box = null;
     this.anchor = null;
@@ -181,7 +199,7 @@ function listMenu(box: HTMLElement, ctx: MenuCtx, items: Item[], field: Field, o
   };
   input.addEventListener(`input`, render);
   render();
-  input.focus();
+  autoFocus(input);
 }
 
 function toItems(m: Map<string, number>): Item[] {
@@ -220,7 +238,7 @@ function dateRow(box: HTMLElement, ctx: MenuCtx, field: `created` | `modified`, 
   const add = h(`button`, box, { cls: `sp-pop-primary`, text: s(`add`) });
   add.addEventListener(`click`, () => {
     if (!isCompleteDate(d1.value)) {
-      d1.focus();
+      autoFocus(d1);
       return;
     }
     const end = isCompleteDate(d2.value) ? d2.value : d1.value;
@@ -252,7 +270,7 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
     };
     input.addEventListener(`input`, render);
     render();
-    input.focus();
+    autoFocus(input);
   };
   const showValue = (key: string) => {
     clear(box);
@@ -282,7 +300,7 @@ function propertyMenu(box: HTMLElement, ctx: MenuCtx, close: () => void): void {
     val.addEventListener(`keydown`, (e) => {
       if (e.key === `Enter`) go();
     });
-    val.focus();
+    autoFocus(val);
   };
   showKeys();
 }
@@ -315,7 +333,7 @@ function notePicker(box: HTMLElement, ctx: MenuCtx, op: `linksTo` | `linkedFrom`
   };
   input.addEventListener(`input`, render);
   render();
-  input.focus();
+  autoFocus(input);
 }
 
 /** Construit le contenu de la fenetre deroulante d un filtre. */
@@ -335,7 +353,7 @@ export function buildMenu(kind: FilterKind, box: HTMLElement, ctx: MenuCtx, clos
       val.addEventListener(`keydown`, (e) => {
         if (e.key === `Enter`) go();
       });
-      val.focus();
+      autoFocus(val);
       break;
     }
     case `tag`:

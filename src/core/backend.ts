@@ -25,15 +25,19 @@ export interface SearchBackend {
 /** Version sans processus separe (mobile, ou si le navigateur refuse de le creer) : memes resultats, sur le fil principal. */
 export class LocalBackend implements SearchBackend {
   readonly engine = new SearchEngine();
+  private idleCb: () => void = () => {};
 
   upsert(doc: DocRecord): void {
     this.engine.upsert(doc);
+    this.idleCb();
   }
   remove(path: string): void {
     this.engine.remove(path);
+    this.idleCb();
   }
   updateMeta(path: string, meta: DocMeta): void {
     this.engine.updateMeta(path, meta);
+    this.idleCb();
   }
   setBookmarks(paths: string[]): void {
     this.engine.setBookmarks(paths);
@@ -51,8 +55,8 @@ export class LocalBackend implements SearchBackend {
     return this.engine.contentOf(path);
   }
   async flush(): Promise<void> {}
-  onIdle(): void {
-    // les modifications sont appliquees sur le champ : rien a attendre
+  onIdle(cb: () => void): void {
+    this.idleCb = cb;
   }
   dispose(): void {
     this.engine.clear();
