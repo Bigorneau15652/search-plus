@@ -142,6 +142,11 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
 
   const refresh = () => render();
 
+  const g0 = group(form, s(`b_rn_whole`));
+  checkbox(g0, s(`b_rn_wholeOn`), o.whole, (v) => setWhole(v));
+  const nameField = textField(row(g0), s(`b_rn_newName`), o.name, (v) => ((o.name = v), refresh()));
+  nameField.disabled = true;
+
   const g1 = group(form, s(`b_rn_find`));
   const r1 = row(g1);
   textField(r1, s(`b_rn_findL`), o.find, (v) => ((o.find = v), refresh()));
@@ -160,7 +165,7 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
 
   const g3 = div(form, `sp-fgroup`);
   const body3 = div(g3, `sp-fgroup-body`);
-  toggle(g3, s(`b_rn_num`), o.numbering.on, (v) => {
+  const numToggle = toggle(g3, s(`b_rn_num`), o.numbering.on, (v) => {
     o.numbering.on = v;
     body3.classList.toggle(`is-off`, !v);
     refresh();
@@ -197,7 +202,29 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
   selectField(r4, s(`b_rn_fmt`), DATE_FORMATS.map((f) => [f, s(fmtKey[f])] as [DateFormat, string]), o.date.format, (v) => ((o.date.format = v), refresh()));
   const r5 = row(body4);
   selectField(r5, s(`b_rn_pos`), pos, o.date.position, (v) => ((o.date.position = v), refresh()));
-  textField(r5, s(`b_rn_sep`), o.separator, (v) => ((o.separator = v), refresh()));
+
+  // le separateur sert au numero comme a la date : il a sa propre rubrique
+  const seps: Array<[string, string]> = [
+    [` `, s(`b_sep_space`)],
+    [` - `, s(`b_sep_dash`)],
+    [`_`, s(`b_sep_under`)],
+    [``, s(`b_sep_none`)],
+  ];
+  selectField(row(group(form, s(`b_rn_sep`))), s(`b_rn_sepL`), seps, o.separator, (v) => ((o.separator = v), refresh()));
+
+  function setWhole(v: boolean): void {
+    o.whole = v;
+    nameField.disabled = !v;
+    g1.classList.toggle(`is-off`, v);
+    g1.querySelectorAll(`input`).forEach((i) => (i.disabled = v));
+    if (v) {
+      // sans numero, tous les fichiers recevraient le meme nom
+      o.numbering.on = numToggle.checked = true;
+      body3.classList.remove(`is-off`);
+      nameField.focus();
+    }
+    refresh();
+  }
 
   div(side, `sp-fgroup-title`, s(`b_rn_preview`));
   const list = div(side, `sp-plan`);
