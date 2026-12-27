@@ -210,7 +210,7 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
     [`_`, s(`b_sep_under`)],
     [``, s(`b_sep_none`)],
   ];
-  const sepSel = selectField(row(group(form, s(`b_rn_sep`))), s(`b_rn_sepL`), seps, o.separator, (v) => ((o.separator = v), refresh()));
+  selectField(row(group(form, s(`b_rn_sep`))), s(`b_rn_sepL`), seps, o.separator, (v) => ((o.separator = v), refresh()));
 
   function setWhole(v: boolean): void {
     o.whole = v;
@@ -223,8 +223,6 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
       body3.classList.remove(`is-off`);
       nameField.focus();
     }
-    // espace entre le nouveau nom et le numero, sauf autre choix de l utilisateur
-    if (o.separator === (v ? ` - ` : ` `)) sepSel.value = o.separator = v ? ` ` : ` - `;
     refresh();
   }
 
