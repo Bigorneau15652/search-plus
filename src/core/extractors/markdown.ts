@@ -1,6 +1,8 @@
 export interface Extracted {
   text: string;
   headings: string[];
+  /** La lecture a echoue (fichier indisponible ou illisible) : le resultat vide ne doit pas etre memorise. */
+  failed?: boolean;
 }
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/;

@@ -33,7 +33,7 @@ export default class SearchPlusPlugin extends Plugin {
   private hideTimer: number | null = null;
   private emptyTimer: number | null = null;
   private readonly bus = createBus();
-  private readonly undoState: UndoState = { entry: null };
+  private readonly undoState: UndoState = { entry: null, busy: false };
 
   async onload(): Promise<void> {
     await this.loadSettings();
@@ -59,7 +59,7 @@ export default class SearchPlusPlugin extends Plugin {
       id: `undo-bulk`,
       name: ui(`b_cmdUndo`),
       callback: () => {
-        void makeBulkHost(this.app, this.undoState).undo().then((r) => new Notice(r ? sf(`b_undoDone`, { n: r.restored, total: r.total }) : ui(`b_undoNone`)));
+        void makeBulkHost(this.app, this.undoState).undo().then((r) => new Notice(r === `busy` ? ui(`b_busy`) : r ? sf(`b_undoDone`, { label: r.label, n: r.restored, total: r.total }) : ui(`b_undoNone`)));
       },
     });
     this.addCommand({ id: `rebuild-index`, name: t(`reindex`), callback: () => void this.rebuild() });
@@ -352,10 +352,11 @@ export default class SearchPlusPlugin extends Plugin {
   /** Relit le fichier, applique la modification, le reecrit. Les ecritures sont executees une par une. */
   private updateFavorites(change: (list: SavedSearch[]) => SavedSearch[]): Promise<void> {
     const run = async () => {
-      const list = change(await this.readFavorites());
-      const text = serializeFavorites(list, (c) => describeShort(c), { title: ui(`favFileTitle`), text: ui(`favFileText`), level: ui(`favFileLevel`), criteria: ui(`favFileCrit`), hint: ui(`favFileHint`) });
       const path = this.favoritesPath();
       const existing = this.app.vault.getAbstractFileByPath(path);
+      const previous = existing instanceof TFile ? await this.app.vault.read(existing) : ``;
+      const list = change(parseFavorites(previous));
+      const text = serializeFavorites(list, (c) => describeShort(c), { title: ui(`favFileTitle`), text: ui(`favFileText`), level: ui(`favFileLevel`), criteria: ui(`favFileCrit`), hint: ui(`favFileHint`) }, previous);
       if (existing instanceof TFile) {
         await this.app.vault.modify(existing, text);
         return;

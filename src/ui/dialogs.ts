@@ -47,6 +47,8 @@ export interface ConfirmOpts {
   lines: string[];
   okLabel: string;
   danger?: boolean;
+  /** Contenu supplementaire sous les lignes de texte. */
+  build?: (body: HTMLElement) => void;
 }
 
 export function confirmDialog(root: HTMLElement, o: ConfirmOpts): Promise<boolean> {
@@ -54,12 +56,12 @@ export function confirmDialog(root: HTMLElement, o: ConfirmOpts): Promise<boolea
     let answer = false;
     const dlg = openDialog(root, o.title, 480, () => resolve(answer));
     for (const l of o.lines) div(dlg.body, `sp-dlg-text`, l);
+    o.build?.(dlg.body);
     btn(dlg.foot, `sp-btn`, s(`b_cancel`), () => dlg.close());
-    const ok = btn(dlg.foot, `sp-btn ` + (o.danger ? `is-danger` : `is-primary`), o.okLabel, () => {
+    btn(dlg.foot, `sp-btn ` + (o.danger ? `is-danger` : `is-primary`), o.okLabel, () => {
       answer = true;
       dlg.close();
     });
-    ok.focus();
   });
 }
 

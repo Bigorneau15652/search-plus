@@ -28,8 +28,20 @@ export interface GraphBus {
 }
 
 /** Modifications de fichiers en masse ; absent si l hote ne sait pas le faire. */
-export interface BulkHost {
+/** Une modification en masse en cours : `ops` fait avancer la progression, `end` libere la place. */
+export interface Job {
   ops: FileOps;
+  end: () => void;
+}
+
+export interface BulkHost {
+  /** Reserve la place pour une modification et affiche sa progression ; null si une autre est deja en cours. */
+  begin: (label: string, total: number) => Job | null;
+  busy: () => boolean;
+  /** Message affiche meme si la recherche a ete fermee. */
+  notify: (text: string) => void;
+  /** Fichiers contenus dans un dossier, sous-dossiers compris. */
+  filesIn: (folder: string) => string[];
   /** Tous les chemins du coffre (fichiers et dossiers) en minuscules, pour detecter les noms deja pris. */
   existingLower: () => Set<string>;
   /** Dossiers visibles avec le nombre de fichiers qu ils contiennent (sous-dossiers compris). */
@@ -41,9 +53,10 @@ export interface BulkHost {
   /** Lien interne vers le fichier, ecrit comme le reglage d Obsidian le demande. */
   linkFor: (path: string) => string;
   /** Garde la derniere operation pour pouvoir l annuler (une seule). */
-  setUndo: (entry: UndoEntry | null) => void;
+  setUndo: (entry: UndoEntry) => void;
   canUndo: () => boolean;
-  undo: () => Promise<{ restored: number; total: number } | null>;
+  /** `busy` : une modification est en cours ; null : rien a annuler. */
+  undo: () => Promise<{ restored: number; total: number; label: string } | `busy` | null>;
   copy: (text: string) => Promise<void>;
 }
 
