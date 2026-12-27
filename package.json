@@ -1,6 +1,6 @@
 {
   "name": "search-plus",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Search Plus : moteur de recherche avance pour Obsidian (titre, tag, signet, dossier, dates, proprietes, liens, contenu des PDF, Word et Excel).",
   "main": "main.js",
   "scripts": {
@@ -24,7 +24,6 @@
     "minisearch": "^7.2.0"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/node": "^22.0.0",
     "@typescript-eslint/parser": "^8.75.0",
     "esbuild": "^0.28.2",

@@ -3,14 +3,8 @@ import { LocalBackend, WorkerBackend, type SearchBackend, type WorkerLike } from
 /** Code du processus de recherche, fabrique a la construction du plugin et embarque dans main.js. */
 declare const __SP_WORKER__: string;
 
-export interface Backend {
-  backend: SearchBackend;
-  /** Vrai si la recherche tourne dans un processus separe. */
-  separate: boolean;
-}
-
 /** Cree le processus separe ; en cas d echec (ou si on ne veut pas de processus), la recherche reste sur le fil principal. */
-export function createBackend(wantWorker: boolean): Backend {
+export function createBackend(wantWorker: boolean): SearchBackend {
   if (wantWorker && typeof Worker !== `undefined` && typeof Blob !== `undefined` && typeof URL !== `undefined` && typeof __SP_WORKER__ === `string` && __SP_WORKER__.length > 0) {
     try {
       const url = URL.createObjectURL(new Blob([__SP_WORKER__], { type: `text/javascript` }));
@@ -36,10 +30,10 @@ export function createBackend(wantWorker: boolean): Backend {
         },
       });
       backend.watch(8000);
-      return { backend, separate: true };
+      return backend;
     } catch (e) {
       console.warn(`Search Plus : processus de recherche indisponible, la recherche reste sur le fil principal.`, e);
     }
   }
-  return { backend: new LocalBackend(), separate: false };
+  return new LocalBackend();
 }

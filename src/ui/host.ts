@@ -29,7 +29,7 @@ export interface GraphBus {
 
 /** Modifications de fichiers en masse ; absent si l hote ne sait pas le faire. */
 /** Une modification en masse en cours : `ops` fait avancer la progression, `end` libere la place. */
-export interface Job {
+interface Job {
   ops: FileOps;
   end: () => void;
 }
@@ -90,5 +90,9 @@ export interface UiHost {
   /** Fenetre detachee (ecran secondaire) ; absent si l hote ne sait pas le faire. */
   detach?: (state: UiState) => void;
   close?: () => void;
+  /** Telephone : presentation compacte. */
+  phone?: boolean;
+  /** Telephone ou tablette : le clavier ne s ouvre que sur demande. */
+  touch?: boolean;
   openAdvanced?: (state: UiState) => void;
 }

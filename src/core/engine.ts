@@ -4,7 +4,6 @@ import type { DocMeta } from "./protocol";
 import { evaluateConditions } from "./query";
 import { makeSnippet } from "./snippet";
 import type {
-  Condition,
   DocRecord,
   GraphEdge,
   GraphNode,
@@ -424,12 +423,5 @@ export class SearchEngine {
       frontier = next;
     }
     return { nodes: [...nodes.values()], edges: [...edges.values()], truncated };
-  }
-
-  conditionsMatchCount(conditions: Condition[]): number {
-    const ctx = this.context();
-    let n = 0;
-    for (const d of this.docs.values()) if (evaluateConditions(d, conditions, ctx)) n++;
-    return n;
   }
 }

@@ -30,9 +30,7 @@ export function extractMarkdown(raw: string): Extracted {
   const headings: string[] = [];
   const excal = excalidrawText(raw);
   if (excal !== null) {
-    const fm = FRONTMATTER.exec(raw);
-    const title = fm ? `` : ``;
-    return { text: (title + excal).trim(), headings };
+    return { text: excal.trim(), headings };
   }
   let body = raw.replace(FRONTMATTER, ``);
   // blocs compresses (Excalidraw, Kanban, etc.) : jamais utiles pour la recherche

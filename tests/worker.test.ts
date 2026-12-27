@@ -154,6 +154,15 @@ describe(`attente de la fin de l indexation`, () => {
     hub.dispose();
   });
 
+  it(`sur mobile, la fin de l indexation est signalee a l interface`, () => {
+    const backend = new LocalBackend();
+    let calls = 0;
+    backend.onIdle(() => calls++);
+    backend.upsert(docs()[0]);
+    backend.remove(docs()[0].path);
+    expect(calls).toBe(2);
+  });
+
   it(`le moteur sur place n attend rien`, async () => {
     const hub = new SearchHub(new LocalBackend());
     hub.upsert(docs()[0]);

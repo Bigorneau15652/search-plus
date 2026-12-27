@@ -8,7 +8,7 @@ Advanced search engine for Obsidian: search by name, content, tag, folder, prope
 
 Search Plus est la version allégée de « Needle in a haystack », destinée à la diffusion communautaire. Si « Needle in a haystack » est installé dans le même coffre, Search Plus reprend ses réglages et son dossier de favoris au premier démarrage (lecture unique, sans rien modifier chez Needle). Les deux plugins peuvent rester installés en même temps.
 
-Licence MIT. Statut : version 0.4.0 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
+Licence MIT. Statut : version 0.4.1 (bêta), interface complète disponible. L'audit de performance et de sécurité est dans docs/AUDIT.md.
 
 ## Installation avec BRAT (français)
 
@@ -44,6 +44,12 @@ Le renommage en masse combine un chercher-remplacer, un préfixe, un suffixe, un
 Les renommages et les déplacements passent par les fonctions d'Obsidian : les liens internes sont mis à jour selon le réglage « Mettre à jour automatiquement les liens internes » d'Obsidian. Un message affiche le résultat avec un bouton « Annuler » qui rétablit la dernière opération (renommage, déplacement, tags ou propriétés) tant qu'Obsidian reste ouvert. La commande « Annuler la dernière modification en masse » fait de même. La suppression ne s'annule pas depuis le plugin. Elle suit le réglage « Fichiers supprimés » d'Obsidian : avec la corbeille, les fichiers se récupèrent ; avec la suppression définitive, ils sont perdus. Une seule modification en masse s'exécute à la fois, avec sa progression affichée. Les signets ne sont pas modifiables en masse, car Obsidian ne propose pas d'interface publique pour cela. Le plugin demande Obsidian 1.7.2 ou plus.
 
 Pour que les fichiers `.sketchnote` soient indexés, leur plugin doit être actif. Sinon, activez « Détecter toutes les extensions de fichier » dans Paramètres, Fichiers et liens. À la première ouverture, l'indexation des PDF, Word et Excel peut prendre plusieurs minutes. Les ouvertures suivantes sont beaucoup plus rapides, car le texte extrait est mémorisé localement.
+
+### Sur téléphone et tablette
+
+Sur téléphone, la liste occupe tout l'écran. La barre du haut contient le champ de recherche et un bouton à trois points qui regroupe le niveau de comparaison, le tri, les favoris, les dernières recherches, l'effacement des filtres et l'export. Les critères tiennent sur une ligne que l'on fait défiler du doigt. Toucher un résultat affiche sa fiche en plein écran, avec un bouton retour. Les menus s'ouvrent en bas de l'écran. Pour changer l'ordre des critères, utilisez les trois points d'une pastille.
+
+La tablette garde la présentation de l'ordinateur. Sur les deux, le clavier ne s'ouvre que lorsque vous touchez un champ de texte, ou lorsque vous demandez à saisir un nom (renommer, nouveau dossier).
 
 ## Première indexation lente
 

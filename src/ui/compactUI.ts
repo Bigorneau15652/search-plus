@@ -1,7 +1,7 @@
 import { removeCondition } from "../core/conditions";
 import type { Condition, Hit, SearchResponse, SortKey } from "../core/types";
 import { describeShort } from "./describe";
-import { btn, clear, div, h, icon, span } from "./dom";
+import { autoFocus, btn, clear, div, h, icon, span } from "./dom";
 import type { UiHost, UiState } from "./host";
 import { buildMenu, PopoverHost, type FilterKind } from "./menus";
 import { appendHighlighted } from "./searchUI";
@@ -28,7 +28,7 @@ export class CompactUI {
   private timer: number | null = null;
 
   constructor(parent: HTMLElement, private readonly host: UiHost) {
-    this.root = div(parent, `sp-compact`);
+    this.root = div(parent, `sp-compact` + (host.touch ? ` sp-touch` : ``));
     this.popovers = new PopoverHost(this.root);
     this.build();
     this.run();
@@ -44,7 +44,7 @@ export class CompactUI {
   }
 
   focus(): void {
-    this.input.focus();
+    autoFocus(this.input);
   }
 
   refresh(): void {

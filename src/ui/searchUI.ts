@@ -5,7 +5,7 @@ import { makeSnippet } from "../core/snippet";
 import { searchKey, type SavedSearch } from "../core/favorites";
 import type { Condition, Hit, Mode, SearchResponse, SortDir, SortKey, TextLevel } from "../core/types";
 import { describeShort, describeParts, fieldLabel, readSentence } from "./describe";
-import { btn, clear, div, h, ibtn, icon, span } from "./dom";
+import { btn, clear, div, h, ibtn, icon, span, type IconName } from "./dom";
 import { GraphPanel } from "./graphPanel";
 import { kindOf } from "./graphModel";
 import type { PreviewHandle, UiHost, UiState } from "./host";
@@ -83,10 +83,15 @@ export class SearchUI {
   private selBarEl!: HTMLElement;
   private toastEl!: HTMLElement;
   private toastTimer: number | null = null;
+  private readonly phone: boolean;
+  /** Telephone : la fiche d un document couvre la liste. */
+  private detail = false;
+  private detailHead!: HTMLElement;
 
   constructor(parent: HTMLElement, private readonly host: UiHost, initial?: UiState) {
     this.state = initial ? { ...initial, conditions: [...initial.conditions] } : { query: ``, conditions: [], sort: `relevance`, level: `contains` };
-    this.root = div(parent, `sp-ui`);
+    this.phone = host.phone === true;
+    this.root = div(parent, `sp-ui` + (this.phone ? ` sp-phone` : ``) + (host.touch ? ` sp-touch` : ``));
     this.popovers = new PopoverHost(this.root);
     this.build();
     void this.refreshFavs();
@@ -104,6 +109,7 @@ export class SearchUI {
   }
 
   focus(): void {
+    if (this.host.touch) return;
     this.input.focus();
     this.input.select();
   }
@@ -127,6 +133,7 @@ export class SearchUI {
   setState(next: UiState): void {
     this.state = { ...next, conditions: [...next.conditions] };
     this.input.value = this.state.query;
+    this.syncQuery();
     this.levelSel.value = this.state.level;
     this.renderActive();
     this.run();
@@ -138,18 +145,31 @@ export class SearchUI {
 
   private build(): void {
     const bar = div(this.root, `sp-bar`);
-    const mag = span(bar, `sp-bar-icon`);
+    if (this.phone && this.host.close) ibtn(bar, `sp-ghost sp-iconbtn`, s(`b_close`), `back`, 22, () => this.host.close?.());
+    const field = this.phone ? div(bar, `sp-field`) : bar;
+    const mag = span(field, `sp-bar-icon`);
     icon(mag, `search`, 20);
-    this.input = h(`input`, bar, { cls: `sp-input`, attrs: { type: `text`, placeholder: s(`placeholder`), "aria-label": s(`placeholder`), spellcheck: `false` } });
+    this.input = h(`input`, field, { cls: `sp-input`, attrs: { type: `text`, placeholder: this.phone ? s(`placeholderShort`) : s(`placeholder`), "aria-label": s(`placeholder`), spellcheck: `false` } });
     this.input.value = this.state.query;
+    this.syncQuery();
     this.input.addEventListener(`input`, () => {
       this.state.query = this.input.value;
+      this.syncQuery();
       if (this.timer !== null) window.clearTimeout(this.timer);
       this.timer = window.setTimeout(() => this.run(), 120);
     });
     this.input.addEventListener(`keydown`, (e) => this.onKey(e));
+    if (this.phone) {
+      ibtn(field, `sp-ghost sp-iconbtn sp-clearq`, s(`clearQuery`), `close`, 14, () => {
+        this.input.value = this.state.query = ``;
+        this.syncQuery();
+        this.run();
+      });
+    }
 
-    this.levelSel = h(`select`, bar, { cls: `sp-level`, attrs: { "aria-label": s(`levelLabel`) } });
+    // sur telephone, ces commandes sont regroupees dans le menu a trois points : elles restent hors ecran
+    const tools = this.phone ? div(null) : bar;
+    this.levelSel = h(`select`, tools, { cls: `sp-level`, attrs: { "aria-label": s(`levelLabel`) } });
     for (const lv of [`contains`, `is`, `isExact`] as TextLevel[]) {
       const o = h(`option`, this.levelSel, { text: s(lv), attrs: { value: lv, title: s(`tip_lvl_` + lv) } });
       if (lv === this.state.level) o.selected = true;
@@ -162,31 +182,101 @@ export class SearchUI {
       this.renderStar();
     });
 
-    this.starBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn sp-star`, title: s(`favAdd`) });
+    this.starBtn = h(`button`, tools, { cls: `sp-ghost sp-iconbtn sp-star`, title: s(`favAdd`) });
     this.starBtn.addEventListener(`click`, () => void this.toggleFavorite());
-    const listBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`favList`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const listBtn = h(`button`, tools, { cls: `sp-ghost sp-iconbtn`, title: s(`favList`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(listBtn, `list`, 15);
     listBtn.addEventListener(`click`, () => this.popovers.show(listBtn, (box) => this.buildFavForm(box), 420, `right`));
-    const histBtn = h(`button`, bar, { cls: `sp-ghost sp-iconbtn`, title: s(`histTitle`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    const histBtn = h(`button`, tools, { cls: `sp-ghost sp-iconbtn`, title: s(`histTitle`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(histBtn, `chevron`, 14);
     histBtn.addEventListener(`click`, () => this.popovers.show(histBtn, (box) => this.buildHistory(box), 520, `right`));
     if (this.host.detach) {
       ibtn(bar, `sp-ghost sp-iconbtn`, s(`detach`), `popout`, 16, () => this.host.detach?.(this.getState()));
     }
 
+    if (this.phone) {
+      const opt: HTMLElement = ibtn(bar, `sp-ghost sp-iconbtn`, s(`options`), `more`, 20, () => this.popovers.show(opt, (box) => this.buildOptions(box)));
+    }
+
     this.critEl = h(`div`, this.root, { cls: `sp-crit`, attrs: { role: `toolbar` } });
     this.activeEl = div(this.root, `sp-active`);
     this.selBarEl = div(this.root, `sp-selbar sp-hidden`);
+    // sur telephone, le nombre de resultats est au-dessus de la liste
+    if (this.phone) this.footEl = div(this.root, `sp-foot`);
     const body = div(this.root, `sp-main`);
     this.listEl = h(`div`, body, { cls: `sp-list`, attrs: { role: `listbox` } });
+    // toucher la liste ferme le clavier
+    if (this.host.touch) this.listEl.addEventListener(`touchstart`, () => this.input.blur(), { passive: true });
     const right = div(body, `sp-right`);
+    this.detailHead = div(right, `sp-dhead`);
     this.tabsEl = h(`div`, right, { cls: `sp-rtabs`, attrs: { role: `tablist` } });
     this.previewEl = div(right, `sp-preview`);
     this.buildGraphZone(right);
-    this.footEl = div(this.root, `sp-foot`);
+    if (!this.phone) this.footEl = div(this.root, `sp-foot`);
     this.toastEl = h(`div`, this.root, { cls: `sp-toast`, attrs: { role: `status` } });
     this.renderActive();
     this.renderStar();
+  }
+
+  private syncQuery(): void {
+    this.root.classList.toggle(`has-query`, this.input.value !== ``);
+  }
+
+  private backRow(parent: HTMLElement, label: string, go: () => void): void {
+    const b = btn(parent, `sp-menu-item sp-back`, ``, go);
+    icon(b, `back`, 16);
+    span(b, undefined, label);
+  }
+
+  /** Telephone : le bouton a trois points regroupe les commandes de la barre. */
+  private buildOptions(box: HTMLElement): void {
+    clear(box);
+    box.classList.add(`sp-menu`);
+    div(box, `sp-pop-title`, s(`levelLabel`));
+    const seg = div(box, `sp-seg`);
+    for (const lv of [`contains`, `is`, `isExact`] as TextLevel[]) {
+      btn(seg, lv === this.state.level ? `is-on` : ``, s(lv), () => {
+        this.state.level = this.levelSel.value = lv;
+        this.run();
+        this.buildOptions(box);
+      });
+    }
+    const item = (label: string, name: IconName, go: () => void, value = ``) => {
+      const b = btn(box, `sp-menu-item`, ``, go);
+      icon(b, name, 17);
+      span(b, undefined, label);
+      if (value) span(b, `sp-menu-val`, value);
+    };
+    const open = (label: string, build: (el: HTMLElement) => void) => () => {
+      clear(box);
+      box.classList.remove(`sp-menu`);
+      this.backRow(box, label, () => this.buildOptions(box));
+      build(div(box));
+    };
+    item(s(`sortBtn`), `sort`, open(s(`sortBtn`), (el) => this.buildSort(el)), s(`s_` + this.state.sort).replace(/^./, (m) => m.toUpperCase()));
+    item(s(`favHistory`), `list`, open(s(`favHistory`), (el) => {
+      this.buildFavForm(div(el));
+      this.buildHistory(div(el));
+    }));
+    const fav = this.favOf(this.current());
+    item(fav ? s(`favRemove`) : s(`favSave`), fav ? `star` : `starOutline`, () => {
+      this.popovers.close();
+      void this.toggleFavorite().then(() => this.toast(fav ? s(`favRemoved`) : s(`favSaved`)));
+    });
+    if (this.state.conditions.length === 0) return;
+    div(box, `sp-menu-sep`);
+    item(s(`clearAll`), `close`, () => {
+      this.popovers.close();
+      this.setConditions([]);
+    });
+    item(s(`exportBase`), `popout`, () => {
+      this.popovers.close();
+      this.exportBase();
+    });
+  }
+
+  private exportBase(): void {
+    void this.host.exportBase(toBaseFile(this.state.conditions, { name: `Search Plus`, query: this.state.query }), `Search Plus`);
   }
 
   private menuCtx() {
@@ -211,7 +301,7 @@ export class SearchUI {
     clear(this.critEl);
     const chips = div(this.critEl, `sp-chips`);
     for (const c of this.state.conditions) {
-      const chip = h(`span`, chips, { cls: `sp-chip mode-` + c.mode.toLowerCase() + (c.off ? ` is-off` : ``), attrs: { draggable: `true`, "data-id": c.id } });
+      const chip = h(`span`, chips, { cls: `sp-chip mode-` + c.mode.toLowerCase() + (c.off ? ` is-off` : ``), attrs: { draggable: String(!this.host.touch), "data-id": c.id } });
       btn(chip, `sp-chip-mode`, c.mode === `NOT` ? s(`not`) : c.mode === `OR` ? s(`or`) : s(`and`), () => this.setConditions(cycleMode(this.state.conditions, c.id)), s(`clickModeHint`));
       const body = h(`button`, chip, { cls: `sp-chip-body`, title: c.off ? s(`chipOn`) : s(`chipOff`), attrs: { "aria-pressed": String(!c.off) } });
       const parts = describeParts(c, this.nameOf);
@@ -225,17 +315,20 @@ export class SearchUI {
       const x = h(`button`, chip, { cls: `sp-chip-x`, title: s(`remove`) });
       icon(x, `close`, 9);
       x.addEventListener(`click`, () => this.setConditions(removeCondition(this.state.conditions, c.id)));
-      this.bindDrag(chip, c.id, chips);
+      // au doigt, le glissement fait defiler la ligne : l ordre se change dans la fenetre du critere
+      if (!this.host.touch) this.bindDrag(chip, c.id, chips);
     }
     this.bindChipsDrag(chips);
     const right = div(this.critEl, `sp-crit-actions`);
-    const tri = h(`button`, right, { cls: `sp-fbtn`, attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
-    icon(tri, `sort`, 15);
-    h(`span`, tri, { text: s(`sortBtn`) });
-    tri.addEventListener(`click`, () => this.popovers.show(tri, (box) => this.buildSort(box), 230, `right`));
-    const nouv = h(`button`, right, { cls: `sp-fbtn sp-plus`, attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+    if (!this.phone) {
+      const tri = h(`button`, right, { cls: `sp-fbtn`, attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
+      icon(tri, `sort`, 15);
+      h(`span`, tri, { text: s(`sortBtn`) });
+      tri.addEventListener(`click`, () => this.popovers.show(tri, (box) => this.buildSort(box), 230, `right`));
+    }
+    const nouv = h(`button`, right, { cls: `sp-fbtn sp-plus`, title: s(`newCrit`), attrs: { "aria-haspopup": `dialog`, "aria-expanded": `false` } });
     icon(nouv, `plus`, 13);
-    h(`span`, nouv, { text: s(`newCrit`) });
+    if (!this.phone) h(`span`, nouv, { text: s(`newCrit`) });
     nouv.addEventListener(`click`, () => this.popovers.show(nouv, (box) => this.buildNew(box), 220, `right`));
   }
 
@@ -254,8 +347,20 @@ export class SearchUI {
         for (const r of rows) r.classList.toggle(`is-selected`, r === row);
         clear(sub);
         sub.classList.remove(`sp-hidden`);
-        sub.style.width = (MENU_WIDTH[kind] ?? 300) + `px`;
-        buildMenu(kind, sub, this.menuCtx(), () => this.popovers.close());
+        let target: HTMLElement = sub;
+        if (this.phone) {
+          // le sous-menu remplace la liste des types, avec une ligne de retour
+          box.classList.add(`sp-drill`);
+          this.backRow(sub, s(`f_` + kind), () => {
+            box.classList.remove(`sp-drill`);
+            sub.classList.add(`sp-hidden`);
+            clear(sub);
+          });
+          target = div(sub);
+        } else {
+          sub.style.width = (MENU_WIDTH[kind] ?? 300) + `px`;
+        }
+        buildMenu(kind, target, this.menuCtx(), () => this.popovers.close());
       });
     }
   }
@@ -303,11 +408,10 @@ export class SearchUI {
     span(read, `sp-read-label`, s(`reading`) + ` : `);
     for (const seg of readSentence(list, this.nameOf)) span(read, `seg-` + seg.kind, seg.text);
     btn(row, `sp-linkbtn`, s(`clearAll`), () => this.setConditions([]));
-    btn(row, `sp-linkbtn is-accent`, s(`exportBase`), () => void this.host.exportBase(toBaseFile(this.state.conditions, { name: `Search Plus`, query: this.state.query }), `Search Plus`));
+    btn(row, `sp-linkbtn is-accent`, s(`exportBase`), () => this.exportBase());
     div(this.activeEl, `sp-read-hint`, s(`chipHint`));
   }
 
-  /** Glisser-deposer d une pastille : elle se place avant ou apres celle qu elle survole. */
   /** Glisser-deposer : la pastille saisie est retiree de la ligne et les autres s ecartent pour laisser un espace. */
   private snapshot: Array<{ id: string; el: HTMLElement; rect: DOMRect }> = [];
   private gapEl: HTMLElement | null = null;
@@ -675,6 +779,7 @@ export class SearchUI {
       for (const p of [...this.checked]) if (!here.has(p)) this.checked.delete(p);
     } else {
       this.checked.clear();
+      this.setDetail(false);
     }
     this.lastPick = -1;
     this.renderSelBar();
@@ -686,19 +791,23 @@ export class SearchUI {
       this.renderUpTo(Math.max(previous.rows, this.selected + 1));
       this.listEl.scrollTop = previous.scroll;
     }
+    // le document dont la fiche est ouverte a disparu : retour a la liste
+    if (this.detail && found < 0) this.setDetail(false);
     // meme fichier selectionne : le volet de droite et le graphique restent en place
     if (previous && found >= 0) this.refreshRight();
     else this.selectionChanged();
     this.renderStar();
     if (!previous) this.scheduleHistory();
     clear(this.footEl);
-    span(this.footEl, `sp-foot-info`, `${res.total} ${res.total > 1 ? s(`results`) : s(`result`)} ${s(`of`)} ${this.host.engine.size} ${s(`files`)} · ${Math.round(res.elapsedMs)} ms`);
+    const count = `${res.total} ${res.total > 1 ? s(`results`) : s(`result`)} ${s(`of`)} ${this.host.engine.size} ${s(`files`)}`;
+    span(this.footEl, `sp-foot-info`, this.phone ? count : `${count} · ${Math.round(res.elapsedMs)} ms`);
+    if (this.phone) return;
     span(this.footEl, `sp-grow`);
     const hints = span(this.footEl, `sp-hints`);
     for (const [k, label] of [
       [`↑↓`, s(`hintNav`)],
-      [`Entrée`, s(`hintOpen`)],
-      [`Ctrl + Entrée`, s(`hintTab`)],
+      [s(`keyEnter`), s(`hintOpen`)],
+      [`Ctrl + ` + s(`keyEnter`), s(`hintTab`)],
     ]) {
       h(`kbd`, hints, { text: k });
       hints.appendChild(hints.ownerDocument.createTextNode(label + ` `));
@@ -770,8 +879,13 @@ export class SearchUI {
       });
     }
     row.addEventListener(`click`, (e) => {
+      if (this.phone) {
+        this.openDetail(i);
+        return;
+      }
       this.choose(i);
-      this.input.focus({ preventScroll: true });
+      if (this.host.touch) this.input.blur();
+      else this.input.focus({ preventScroll: true });
       if ((e as MouseEvent).detail >= 2) this.openSelected((e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey);
     });
   }
@@ -787,6 +901,38 @@ export class SearchUI {
     rows[i]?.setAttribute(`aria-selected`, `true`);
     if (scroll) (rows[i] as HTMLElement | undefined)?.scrollIntoView?.({ block: `nearest` });
     this.selectionChanged();
+  }
+
+  /* ------------------------------------------------------------ fiche en plein ecran (telephone) */
+
+  private setDetail(on: boolean): void {
+    this.detail = on;
+    this.root.classList.toggle(`sp-detail`, on);
+  }
+
+  private openDetail(i: number): void {
+    this.input.blur();
+    this.setDetail(true);
+    if (i === this.selected) this.selectionChanged();
+    else this.choose(i);
+  }
+
+  private closeDetail(): void {
+    this.popovers.close();
+    this.graphOpen = false;
+    this.applyGraph();
+    this.setDetail(false);
+    this.selectionChanged();
+  }
+
+  private renderDetailHead(path: string): void {
+    ibtn(this.detailHead, `sp-ghost sp-iconbtn`, s(`back`), `back`, 22, () => this.closeDetail());
+    const doc = this.host.engine.get(path);
+    if (doc) badge(this.detailHead, doc.ext);
+    span(this.detailHead, `sp-dhead-title`, this.nameOf(path));
+    if (doc && this.host.bulk) {
+      const dots: HTMLElement = ibtn(this.detailHead, `sp-ghost sp-iconbtn`, s(`b_rowActions`), `more`, 20, () => this.rowMenu(dots, path));
+    }
   }
 
   /* ------------------------------------------------------------ selection et modifications en masse */
@@ -860,7 +1006,7 @@ export class SearchUI {
     all.indeterminate = n < this.hits.length;
     all.addEventListener(`click`, () => this.setAll(n < this.hits.length));
     span(this.selBarEl, `sp-selcount`, sn(`b_sel`, n));
-    if (n < this.hits.length) btn(this.selBarEl, `sp-linkbtn`, sf(`b_all`, { n: this.hits.length }), () => this.setAll(true));
+    if (!this.phone && n < this.hits.length) btn(this.selBarEl, `sp-linkbtn`, sf(`b_all`, { n: this.hits.length }), () => this.setAll(true));
     span(this.selBarEl, `sp-grow`);
     const actions: Array<[string, (c: BulkCtx, p: string[]) => void, boolean?]> = [
       [s(`b_rename`), renameDialog],
@@ -869,8 +1015,25 @@ export class SearchUI {
       [s(`b_props`), propsDialog],
       [s(`b_trash`), trashDialog, true],
     ];
-    for (const [label, fn, danger] of actions) btn(this.selBarEl, `sp-btn` + (danger ? ` is-danger` : ``), label, () => (ctx.bulk.busy() ? ctx.busy() : fn(ctx, this.selectedPaths())));
-    btn(this.selBarEl, `sp-linkbtn`, s(`b_none`), () => this.setAll(false));
+    const run = (fn: (c: BulkCtx, p: string[]) => void) => (ctx.bulk.busy() ? ctx.busy() : fn(ctx, this.selectedPaths()));
+    if (!this.phone) {
+      for (const [label, fn, danger] of actions) btn(this.selBarEl, `sp-btn` + (danger ? ` is-danger` : ``), label, () => run(fn));
+      btn(this.selBarEl, `sp-linkbtn`, s(`b_none`), () => this.setAll(false));
+      return;
+    }
+    const more: HTMLElement = btn(this.selBarEl, `sp-btn is-primary`, s(`b_actions`), () =>
+      this.popovers.show(more, (box) => {
+        box.classList.add(`sp-menu`);
+        const item = (label: string, fn: () => void, danger?: boolean) =>
+          btn(box, `sp-menu-item` + (danger ? ` is-danger` : ``), label, () => {
+            this.popovers.close();
+            fn();
+          });
+        if (n < this.hits.length) item(sf(`b_all`, { n: this.hits.length }), () => this.setAll(true));
+        for (const [label, fn, danger] of actions) item(label, () => run(fn), danger);
+      }),
+    );
+    ibtn(this.selBarEl, `sp-ghost sp-iconbtn`, s(`b_none`), `close`, 16, () => this.setAll(false));
   }
 
   /** Menu des trois points d un document : il agit sur ce seul document. */
@@ -891,7 +1054,13 @@ export class SearchUI {
           if (o.kbd) span(b, `sp-menu-kbd`, o.kbd);
           if (o.disabled) b.disabled = true;
         };
-        item(s(`b_m_rename`), () => this.startRename(this.hits.findIndex((x) => x.doc.path === path)), { kbd: `F2` });
+        item(s(`b_m_rename`), () => {
+          const i = this.hits.findIndex((x) => x.doc.path === path);
+          // fichier choisi dans le graphique, hors de la liste : meme fenetre que le renommage en masse
+          if (i < 0) return renameDialog(ctx, [path]);
+          if (this.detail) this.closeDetail();
+          this.startRename(i);
+        }, { kbd: `F2` });
         item(s(`b_m_move`), () => moveDialog(ctx, [path]));
         item(s(`b_m_tags`), () => tagsDialog(ctx, [path]), { disabled: !note });
         item(s(`b_m_props`), () => propsDialog(ctx, [path]), { disabled: !note });
@@ -925,7 +1094,8 @@ export class SearchUI {
     const input = h(`input`, line, { cls: `sp-fld-input`, attrs: { type: `text`, spellcheck: `false`, "aria-label": s(`b_rename`) } });
     input.value = stem;
     if (ext) span(line, `sp-extpill`, `.` + ext).title = s(`b_extKept`);
-    const msg = div(box, `sp-rename-hint`, s(`b_renameHint`));
+    const hint = this.host.touch ? `` : s(`b_renameHint`);
+    const msg = div(box, `sp-rename-hint`, hint);
     const target = () => joinPath(folder, ext ? input.value.trim() + `.` + ext : input.value.trim());
     const problem = (): string => {
       const v = input.value.trim();
@@ -937,7 +1107,7 @@ export class SearchUI {
     const sync = () => {
       const p = problem();
       input.classList.toggle(`is-bad`, p !== ``);
-      msg.textContent = p || s(`b_renameHint`);
+      msg.textContent = p || hint;
       msg.classList.toggle(`is-bad`, p !== ``);
     };
     const stop = () => {
@@ -956,6 +1126,11 @@ export class SearchUI {
       const ctx = this.bulkCtx();
       if (ctx) void execute(ctx, label, 1, (ops) => runMoves(ops, [item], label));
     };
+    if (this.host.touch) {
+      const actions = div(box, `sp-rename-btns`);
+      btn(actions, `sp-btn`, s(`b_cancel`), stop);
+      btn(actions, `sp-btn is-primary`, s(`save`), commit);
+    }
     input.addEventListener(`input`, sync);
     input.addEventListener(`keydown`, (e) => {
       e.stopPropagation();
@@ -971,6 +1146,7 @@ export class SearchUI {
     box.addEventListener(`click`, (e) => e.stopPropagation());
     input.focus();
     input.select();
+    row.scrollIntoView?.({ block: `nearest` });
   }
 
   /** Message de fin d operation avec le bouton Annuler ; la liste se recalcule apres la mise a jour de l index. */
@@ -983,7 +1159,7 @@ export class SearchUI {
     if (r.failed.length) text += sf(`b_toastFail`, { n: r.failed.length });
     this.checked.clear();
     this.syncChecks();
-    if (this.root.isConnected) this.toast(text, r.undo !== null);
+    if (this.root.isConnected) this.toast(text, r.undo !== null, 12000);
     else this.host.bulk?.notify(text);
     this.refreshLater();
   }
@@ -992,13 +1168,13 @@ export class SearchUI {
     window.setTimeout(() => this.run(true), 1500);
   }
 
-  private toast(text: string, undoable = false): void {
+  private toast(text: string, undoable = false, ms = undoable ? 12000 : 4000): void {
     clear(this.toastEl);
     span(this.toastEl, `sp-toast-text`, text);
     if (undoable && this.host.bulk?.canUndo()) btn(this.toastEl, `sp-btn is-primary`, s(`b_undo`), () => void this.undoLast());
     this.toastEl.classList.add(`is-on`);
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove(`is-on`), 12000);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove(`is-on`), ms);
   }
 
   private async undoLast(): Promise<void> {
@@ -1022,7 +1198,9 @@ export class SearchUI {
       this.choose(Math.max(this.selected - 1, 0), true);
     } else if (e.key === `Enter`) {
       e.preventDefault();
-      this.openSelected(e.ctrlKey || e.metaKey);
+      // sur telephone, la touche de validation du clavier sert seulement a le refermer
+      if (this.phone) this.input.blur();
+      else this.openSelected(e.ctrlKey || e.metaKey);
     } else if (e.key === `F2` && this.host.bulk) {
       e.preventDefault();
       this.startRename(this.selected);
@@ -1072,9 +1250,17 @@ export class SearchUI {
     this.previewHandle?.dispose();
     this.previewHandle = null;
     clear(this.previewEl);
+    clear(this.detailHead);
+    // sur telephone, la fiche n est construite que lorsqu elle est affichee
+    if (this.phone && !this.detail) {
+      this.shown = ``;
+      clear(this.tabsEl);
+      return;
+    }
     this.renderTabs();
     const path = this.viewPath;
     if (!path) return;
+    if (this.phone) this.renderDetailHead(path);
     if (this.tab === `preview`) this.renderPreviewTab(path);
     else this.renderInfo(path);
   }

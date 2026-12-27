@@ -8,7 +8,7 @@
   --sp-not: #b91c1c; --sp-not-bg: rgba(239, 68, 68, 0.12); --sp-not-bd: rgba(220, 38, 38, 0.5); }
 
 .sp-modal { width: min(1180px, 94vw); max-width: 94vw; height: min(860px, 88vh); padding: 0; overflow: hidden; }
-.sp-modal .modal-close-button { display: none; }
+.modal.sp-modal .modal-close-button { display: none; }
 .sp-modal-content { height: 100%; padding: 0; }
 .workspace-leaf-content .view-content.sp-view { padding: 0; }
 
@@ -486,3 +486,56 @@ input.sp-input.sp-input.sp-input:is(:focus, :focus-visible) { outline: none; }
   .sp-dlg-form { width: auto; border-right: 0; border-bottom: 1px solid var(--background-modifier-border); }
   .sp-selbar { gap: 6px; padding: 8px 12px; }
 }
+
+/* Telephone et tablette : cibles plus grandes pour le doigt */
+.sp-touch .sp-pick { width: 24px; height: 24px; }
+.sp-touch .sp-dots { min-width: 40px; min-height: 40px; justify-content: center; opacity: 1; }
+.sp-touch .sp-menu-kbd { display: none; }
+.sp-menu-val { margin-left: auto; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.sp-rename-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+/* « tout selectionner » partiel : un tiret, pour ne pas paraitre vide */
+input.sp-pick[type="checkbox"]:indeterminate { -webkit-appearance: none; appearance: none; border: 1px solid var(--interactive-accent); border-radius: 4px; background: var(--interactive-accent) linear-gradient(var(--text-on-accent), var(--text-on-accent)) center / 60% 2px no-repeat; }
+input.sp-pick[type="checkbox"]:indeterminate::after { display: none; }
+
+/* Telephone */
+.is-phone .sp-modal { width: 100vw; max-width: 100vw; height: 92vh; }
+.is-phone .workspace-leaf-content .view-content.sp-view { padding-bottom: var(--view-bottom-spacing, 72px); }
+.sp-phone .sp-bar { gap: 4px; padding: 6px 8px 8px; border-bottom: 0; }
+.sp-phone .sp-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 2px 0 14px; border: 1px solid var(--background-modifier-border); border-radius: 22px; background: var(--background-primary-alt); }
+.sp-phone .sp-iconbtn { border: 0; min-width: 40px; min-height: 40px; justify-content: center; }
+.sp-phone:not(.has-query) .sp-clearq { display: none; }
+.sp-phone .sp-crit { flex-wrap: nowrap; gap: 8px; padding: 0 10px 8px; }
+.sp-phone .sp-crit .sp-chips { flex-wrap: nowrap; overflow-x: auto; padding-top: 0; scrollbar-width: none; }
+.sp-phone .sp-chip { flex: none; height: 36px; border-radius: 18px; cursor: pointer; }
+.sp-phone .sp-chip-mode { height: 24px; }
+.sp-phone .sp-chip-more, .sp-phone .sp-chip-x { position: static; flex: none; width: 28px; height: 28px; }
+.sp-phone .sp-active { display: none; }
+.sp-phone .sp-plus { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 18px; }
+.sp-phone .sp-foot { padding: 6px 16px; border-bottom: 1px solid var(--background-modifier-border); }
+.sp-phone .sp-dlg-foot { flex-wrap: wrap; }
+.sp-phone .sp-dlg-footnote { flex-basis: 100%; }
+.sp-phone .sp-main { flex-direction: column; border-top: 0; }
+.sp-phone .sp-list { flex: 1; width: auto; max-height: none; min-height: 0; padding: 4px; border: 0; }
+.sp-phone .sp-selbar { flex-wrap: nowrap; gap: 10px; padding: 6px 12px; }
+.sp-phone .sp-selbar:not(.sp-hidden) + .sp-foot { display: none; }
+.sp-phone .sp-right { display: none; }
+.sp-phone.sp-detail .sp-right { display: flex; position: absolute; inset: 0; z-index: 20; background: var(--background-primary); }
+.sp-dhead { display: none; }
+.sp-phone .sp-dhead { display: flex; flex: none; align-items: center; gap: 8px; padding: 6px 8px; }
+.sp-dhead-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--font-ui-medium); }
+.sp-phone .sp-rtab { flex: 1; height: 44px; }
+.sp-phone .sp-preview { padding: 14px 16px 0; }
+.sp-phone .sp-prev-head .sp-badge, .sp-phone .sp-prev-title { display: none; }
+.sp-phone .sp-prev-actions { position: sticky; bottom: 0; flex-wrap: nowrap; padding: 8px 0; background: var(--background-primary); }
+.sp-phone .sp-prev-actions .sp-btn { flex: 1; height: 44px; }
+
+/* Telephone : les menus sont des panneaux en bas de l ecran */
+.sp-dim { position: absolute; inset: 0; z-index: 49; background: rgba(0, 0, 0, 0.5); }
+.sp-pop.sp-sheet { left: 0; right: 0; bottom: 0; width: auto; max-height: 80%; overflow-y: auto; padding: 10px 10px calc(20px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; }
+.sp-sheet .sp-menu-item, .sp-sheet .sp-pop-action, .sp-sheet .sp-pop-row { flex: none; min-height: 46px; }
+.sp-sheet .sp-pop-list { max-height: 36vh; }
+.sp-sheet .sp-seg { display: flex; flex: none; }
+.sp-sheet .sp-seg button { flex: 1; height: 40px; }
+.sp-back { font-weight: 600; }
+.sp-phone .sp-sheet .sp-sub { position: static; max-height: none; padding: 0; border: 0; box-shadow: none; }
+.sp-phone .sp-sheet.sp-drill > .sp-pop-cascade { display: none; }

@@ -1,4 +1,4 @@
-import { btn, div, h, ibtn, span } from "./dom";
+import { autoFocus, btn, div, h, ibtn, span } from "./dom";
 import { s } from "./strings";
 
 export interface Dlg {
@@ -24,7 +24,7 @@ export function openDialog(root: HTMLElement, title: string, width = 560, onClos
     onClose?.();
     // le focus revient la ou il etait, sinon sur le dernier dialogue ouvert, sinon sur le champ de recherche
     const back = before && before !== root.ownerDocument.body && before.isConnected ? before : [...root.querySelectorAll<HTMLElement>(`.sp-dialog`)].pop() ?? root.querySelector<HTMLElement>(`.sp-bar input`);
-    back?.focus({ preventScroll: true });
+    if (back) autoFocus(back);
   };
   ibtn(head, `sp-ghost sp-iconbtn`, s(`b_close`), `close`, 16, close);
   const body = div(el, `sp-dlg-body`);
@@ -38,7 +38,7 @@ export function openDialog(root: HTMLElement, title: string, width = 560, onClos
   });
   const win = root.ownerDocument.defaultView;
   const later = (fn: () => void) => (win ? win.setTimeout(fn, 0) : fn());
-  later(() => (el.querySelector<HTMLElement>(`input:not([type=checkbox]), select`) ?? el).focus());
+  later(() => autoFocus(el.querySelector<HTMLElement>(`input:not([type=checkbox]), select`) ?? el));
   return { el, body, foot, close };
 }
 

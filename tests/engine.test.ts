@@ -117,6 +117,9 @@ describe(`utilitaires`, () => {
   it(`parseQuery`, () => {
     expect(parseQuery(`a "b c" d`)).toEqual({ terms: `a d`, phrases: [`b c`] });
   });
+  it(`snippet sans mot cherche : debut du contenu`, () => {
+    expect(makeSnippet(`abc def`, [])).toEqual({ text: `abc def`, ranges: [] });
+  });
   it(`snippet sans correspondance`, () => {
     expect(makeSnippet(`abc def`, [`zzz`]).ranges).toEqual([]);
   });

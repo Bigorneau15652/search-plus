@@ -79,7 +79,7 @@ export class GraphCanvas {
     const marker = svgEl(defs, `marker`, { id: `sp-gc-arrow`, viewBox: `0 0 10 10`, refX: `9`, refY: `5`, markerWidth: `5`, markerHeight: `5`, orient: `auto` });
     svgEl(marker, `path`, { d: `M0 0L10 5L0 10z`, class: `sp-gc-arrowhead` });
     this.world = svgEl(this.svg, `g`, { class: `sp-gc-world` });
-    div(this.root, `sp-gc-hint`, s(`graphHelp2`));
+    div(this.root, `sp-gc-hint`, s(window.matchMedia(`(pointer: coarse)`).matches ? `graphHelpTouch` : `graphHelp2`));
     this.buildControls();
     this.bindGestures();
   }
@@ -133,23 +133,32 @@ export class GraphCanvas {
       },
       { passive: false },
     );
-    let drag: { x: number; y: number } | null = null;
+    // un doigt (ou la souris) deplace la vue, deux doigts zooment
+    const pts = new Map<number, { x: number; y: number }>();
     this.svg.addEventListener(`pointerdown`, (ev) => {
-      if ((ev.target as Element).closest(`.sp-gc-node`)) return;
-      drag = { x: ev.clientX, y: ev.clientY };
+      if (pts.size === 0 && (ev.target as Element).closest(`.sp-gc-node`)) return;
+      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       this.svg.setPointerCapture(ev.pointerId);
       this.root.classList.add(`is-panning`);
     });
     this.svg.addEventListener(`pointermove`, (ev) => {
-      if (!drag) return;
-      this.tx += ev.clientX - drag.x;
-      this.ty += ev.clientY - drag.y;
-      drag = { x: ev.clientX, y: ev.clientY };
-      this.apply();
+      const last = pts.get(ev.pointerId);
+      if (!last) return;
+      const now = { x: ev.clientX, y: ev.clientY };
+      const other = [...pts].find(([id]) => id !== ev.pointerId)?.[1];
+      pts.set(ev.pointerId, now);
+      const share = other ? 0.5 : 1;
+      this.tx += (now.x - last.x) * share;
+      this.ty += (now.y - last.y) * share;
+      const before = other ? Math.hypot(last.x - other.x, last.y - other.y) : 0;
+      if (other && before > 0) {
+        const r = this.svg.getBoundingClientRect();
+        this.zoomBy(Math.hypot(now.x - other.x, now.y - other.y) / before, (now.x + other.x) / 2 - r.left, (now.y + other.y) / 2 - r.top);
+      } else this.apply();
     });
-    const end = () => {
-      drag = null;
-      this.root.classList.remove(`is-panning`);
+    const end = (ev: PointerEvent) => {
+      pts.delete(ev.pointerId);
+      if (pts.size === 0) this.root.classList.remove(`is-panning`);
     };
     this.svg.addEventListener(`pointerup`, end);
     this.svg.addEventListener(`pointercancel`, end);
@@ -343,10 +352,6 @@ export class GraphCanvas {
 
   zoomBy(factor: number, cx?: number, cy?: number): void {
     this.zoomTo(this.k * factor, cx, cy);
-  }
-
-  get zoomLevel(): number {
-    return this.k;
   }
 
   private apply(): void {

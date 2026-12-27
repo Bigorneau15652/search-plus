@@ -12,7 +12,7 @@ const BEFORE = 70;
 export function makeSnippet(content: string, terms: string[], windowSize = WINDOW): Snippet {
   const cleanTerms = terms.map((t) => fold(t)).filter((t) => t.length > 0);
   if (content.length === 0) return { text: ``, ranges: [] };
-  const folded = fold(content);
+  const folded = cleanTerms.length ? fold(content) : ``;
   let first = -1;
   for (const t of cleanTerms) {
     const i = folded.indexOf(t);

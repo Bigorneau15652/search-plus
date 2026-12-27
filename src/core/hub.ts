@@ -1,7 +1,7 @@
 import type { SearchBackend } from "./backend";
 import { SearchEngine, type Facets } from "./engine";
 import type { DocMeta } from "./protocol";
-import type { Condition, DocRecord, HitDoc, Neighborhood, SearchRequest, SearchResponse } from "./types";
+import type { DocRecord, HitDoc, Neighborhood, SearchRequest, SearchResponse } from "./types";
 
 /**
  * Point d entree unique pour l interface.
@@ -37,11 +37,6 @@ export class SearchHub {
     old.dispose();
   }
 
-  /** Le moteur de recherche courant (pour brancher sa surveillance). */
-  get engineBackend(): SearchBackend {
-    return this.backend;
-  }
-
   /** Previent quand l index vient d etre mis a jour (fin d une indexation, par exemple). Renvoie la fonction qui annule l abonnement. */
   onSettled(cb: () => void): () => void {
     this.listeners.add(cb);
@@ -68,9 +63,6 @@ export class SearchHub {
   }
   neighborhood(path: string, depth: number, opts: { incoming?: boolean; outgoing?: boolean } = {}): Neighborhood {
     return this.meta.neighborhood(path, depth, opts);
-  }
-  conditionsMatchCount(conditions: Condition[]): number {
-    return this.meta.conditionsMatchCount(conditions);
   }
 
   upsert(doc: DocRecord): void {

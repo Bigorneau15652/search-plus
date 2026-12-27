@@ -173,6 +173,8 @@ export class VaultIndexer {
       return;
     }
     const extracted = await this.content(file);
+    // supprime pendant la lecture : il ne doit pas revenir dans l index
+    if (this.app.vault.getFileByPath(file.path) !== file) return;
     const meta = this.metaOf(file);
     this.engine.upsert({
       id: file.path,
@@ -224,6 +226,8 @@ export class VaultIndexer {
   }
 
   removePath(path: string): void {
+    window.clearTimeout(this.pending.get(path));
+    this.pending.delete(path);
     this.engine.remove(path);
     this.cacheMap.delete(path);
     this.cache.delete(path);
