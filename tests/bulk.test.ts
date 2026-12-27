@@ -72,6 +72,20 @@ describe(`plan de renommage`, () => {
     expect(plan[0].newPath).toBe(`Energie/2026-11-12 - Bilan B - 01.pdf`);
   });
 
+  it(`remplace tout le nom et numerote avec un espace`, () => {
+    const o = defaultRenameOptions();
+    o.whole = true;
+    o.name = `Saint-Charles`;
+    o.find = `Audit`;
+    o.numbering.on = true;
+    o.separator = ` `;
+    expect(renamePlan(files, o, none).map((p) => p.to)).toEqual([`Saint-Charles 01.pdf`, `Saint-Charles 02.md`, `Saint-Charles 03.docx`]);
+    o.numbering.start = 99;
+    expect(renamePlan(files, o, none).map((p) => p.to)[0]).toBe(`Saint-Charles 099.pdf`);
+    o.name = `  `;
+    expect(renamePlan(files, o, none).every((p) => p.status === `empty`)).toBe(true);
+  });
+
   it(`garde l extension et le dossier`, () => {
     const o = defaultRenameOptions();
     o.prefix = `Z_`;

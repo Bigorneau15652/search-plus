@@ -10,6 +10,9 @@ export type DateFormat = `YYYY-MM-DD` | `DD-MM-YYYY` | `YYYYMMDD` | `YYYY-MM`;
 export const DATE_FORMATS: DateFormat[] = [`YYYY-MM-DD`, `DD-MM-YYYY`, `YYYYMMDD`, `YYYY-MM`];
 
 export interface RenameOptions {
+  /** Remplace tout le nom actuel par `name` (chercher-remplacer ignore). */
+  whole: boolean;
+  name: string;
   find: string;
   replace: string;
   matchCase: boolean;
@@ -21,6 +24,8 @@ export interface RenameOptions {
 }
 
 export const defaultRenameOptions = (): RenameOptions => ({
+  whole: false,
+  name: ``,
   find: ``,
   replace: ``,
   matchCase: false,
@@ -83,8 +88,8 @@ export function invalidStem(stem: string, previous = ``): `empty` | `chars` | `d
   return null;
 }
 
-function composeStem(stem: string, f: FileInfo, index: number, o: RenameOptions, now: number): string {
-  const base = replaceAll(stem, o.find, o.replace, o.matchCase);
+function composeStem(stem: string, f: FileInfo, index: number, digits: number, o: RenameOptions, now: number): string {
+  const base = o.whole ? o.name.trim() : replaceAll(stem, o.find, o.replace, o.matchCase);
   const before: string[] = [];
   const after: string[] = [];
   if (o.date.on) {
@@ -93,7 +98,7 @@ function composeStem(stem: string, f: FileInfo, index: number, o: RenameOptions,
   }
   if (o.numbering.on) {
     const n = Math.max(0, Math.floor(o.numbering.start)) + index;
-    (o.numbering.position === `before` ? before : after).push(pad(n, Math.max(1, Math.min(8, Math.floor(o.numbering.digits)))));
+    (o.numbering.position === `before` ? before : after).push(pad(n, digits));
   }
   const sep = o.separator;
   return (o.prefix + before.map((x) => x + sep).join(``) + base + o.suffix + after.map((x) => sep + x).join(``)).trim();
@@ -104,9 +109,13 @@ function composeStem(stem: string, f: FileInfo, index: number, o: RenameOptions,
  * `existingLower` : tous les chemins du coffre (fichiers et dossiers) en minuscules.
  */
 export function renamePlan(files: FileInfo[], o: RenameOptions, existingLower: ReadonlySet<string>, now = Date.now()): PlanItem[] {
+  // le nombre de chiffres s allonge si le dernier numero l exige (100 fichiers et plus)
+  const last = Math.max(0, Math.floor(o.numbering.start)) + files.length - 1;
+  const digits = Math.max(1, Math.min(8, Math.floor(o.numbering.digits)), String(last).length);
   const items: PlanItem[] = files.map((f, i) => {
     const { folder, stem, ext } = splitPath(f.path);
-    const newStem = composeStem(stem, f, i, o, now);
+    // nouveau nom pas encore saisi : rien a renommer
+    const newStem = o.whole && !o.name.trim() ? `` : composeStem(stem, f, i, digits, o, now);
     const file = ext ? newStem + `.` + ext : newStem;
     const bad = invalidStem(newStem, stem);
     const newPath = joinPath(folder, file);
