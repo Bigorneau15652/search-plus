@@ -158,9 +158,12 @@ export class VaultIndexer {
       readPdf,
     );
     this.recorder?.addExtracted(file.path, ext, performance.now() - t0, file.stat.size);
-    const entry: CacheEntry = { path: file.path, mtime: file.stat.mtime, size: file.stat.size, text: result.text, headings: result.headings };
-    this.cacheMap.set(file.path, entry);
-    this.cache.put(entry);
+    // fichier OneDrive indisponible, par exemple : il sera relu au prochain demarrage
+    if (!result.failed) {
+      const entry: CacheEntry = { path: file.path, mtime: file.stat.mtime, size: file.stat.size, text: result.text, headings: result.headings };
+      this.cacheMap.set(file.path, entry);
+      this.cache.put(entry);
+    }
     return result;
   }
 

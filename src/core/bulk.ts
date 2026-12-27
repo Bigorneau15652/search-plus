@@ -46,7 +46,9 @@ export function splitPath(path: string): { folder: string; stem: string; ext: st
   const i = path.lastIndexOf(`/`);
   const folder = i < 0 ? `` : path.slice(0, i);
   const file = path.slice(i + 1);
-  const j = file.lastIndexOf(`.`);
+  // `.excalidraw.md` forme une seule extension : un suffixe se place avant, pas au milieu
+  const excalidraw = /\.excalidraw\.md$/i.exec(file);
+  const j = excalidraw ? excalidraw.index : file.lastIndexOf(`.`);
   return j <= 0 ? { folder, stem: file, ext: `` } : { folder, stem: file.slice(0, j), ext: file.slice(j + 1) };
 }
 
@@ -61,6 +63,8 @@ export function formatDate(ms: number, format: DateFormat): string {
 }
 
 const BAD_CHARS = `\\/:*?"<>|`;
+/** Ces caracteres cassent les liens internes d Obsidian : ils sont refuses quand ils sont ajoutes a un nom. */
+const LINK_CHARS = `#^[]`;
 const escapeRe = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, `\\$&`);
 
 /** Remplace toutes les occurrences, sans interpreter le texte cherche comme une expression reguliere. */
@@ -70,9 +74,10 @@ export function replaceAll(text: string, find: string, by: string, matchCase: bo
 }
 
 /** Verifie un nom de fichier (sans extension) ; renvoie la raison du refus, ou null s il est valide. */
-export function invalidStem(stem: string): `empty` | `chars` | `dot` | `long` | null {
+export function invalidStem(stem: string, previous = ``): `empty` | `chars` | `dot` | `long` | null {
   if (stem.trim() === ``) return `empty`;
   for (const ch of stem) if (BAD_CHARS.includes(ch) || ch.charCodeAt(0) < 32) return `chars`;
+  for (const ch of LINK_CHARS) if (stem.includes(ch) && !previous.includes(ch)) return `chars`;
   if (stem.startsWith(`.`) || stem.endsWith(`.`)) return `dot`;
   if (stem.length > 200) return `long`;
   return null;
@@ -103,7 +108,7 @@ export function renamePlan(files: FileInfo[], o: RenameOptions, existingLower: R
     const { folder, stem, ext } = splitPath(f.path);
     const newStem = composeStem(stem, f, i, o, now);
     const file = ext ? newStem + `.` + ext : newStem;
-    const bad = invalidStem(newStem);
+    const bad = invalidStem(newStem, stem);
     const newPath = joinPath(folder, file);
     const status: PlanStatus = bad ?? (newPath === f.path ? `same` : `ok`);
     return { path: f.path, newPath, from: baseName(f.path), to: file, status };
@@ -142,7 +147,7 @@ export const normalizeTag = (t: string): string => t.trim().replace(/^#+/, ``).r
 
 /** Lit la propriete tags telle qu Obsidian l accepte : liste, ou texte separe par des virgules ou des espaces. */
 export function readTags(v: unknown): string[] {
-  const raw = Array.isArray(v) ? v.map((x) => String(x)) : typeof v === `string` ? v.split(/[,\s]+/) : [];
+  const raw = Array.isArray(v) ? v.filter((x) => typeof x === `string` || typeof x === `number`).map((x) => String(x)) : typeof v === `string` ? v.split(/[,\s]+/) : [];
   return raw.map(normalizeTag).filter((x) => x !== ``);
 }
 

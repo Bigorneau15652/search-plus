@@ -1,10 +1,12 @@
-import { TFile, TFolder, type App } from "obsidian";
+import { Notice, TFile, TFolder, type App } from "obsidian";
 import { undoEntry, type FileOps, type Frontmatter, type UndoEntry } from "../core/bulk";
 import type { BulkHost } from "../ui/host";
 
 /** Derniere modification en masse, gardee pour pouvoir l annuler (la session d Obsidian seulement). */
 export interface UndoState {
   entry: UndoEntry | null;
+  /** Une modification en masse est en cours (partage par toutes les fenetres de recherche). */
+  busy: boolean;
 }
 
 export function makeBulkHost(app: App, state: UndoState): BulkHost {
@@ -23,8 +25,36 @@ export function makeBulkHost(app: App, state: UndoState): BulkHost {
       await app.fileManager.processFrontMatter(f, (fm: Frontmatter) => fn(fm));
     },
   };
+  const begin = (label: string, total: number) => {
+    if (state.busy) return null;
+    state.busy = true;
+    let done = 0;
+    const notice = total > 1 ? new Notice(`${label} : 0 / ${total}`, 0) : null;
+    const tick = async (step: Promise<void>): Promise<void> => {
+      try {
+        await step;
+      } finally {
+        notice?.setMessage(`${label} : ${++done} / ${total}`);
+      }
+    };
+    return {
+      ops: {
+        ...ops,
+        rename: (from: string, to: string) => tick(ops.rename(from, to)),
+        trash: (path: string) => tick(ops.trash(path)),
+        editFrontMatter: (path: string, fn: (fm: Frontmatter) => void) => tick(ops.editFrontMatter(path, fn)),
+      },
+      end: () => {
+        state.busy = false;
+        notice?.hide();
+      },
+    };
+  };
   return {
-    ops,
+    begin,
+    busy: () => state.busy,
+    notify: (text) => void new Notice(text, 10000),
+    filesIn: (folder) => app.vault.getFiles().filter((f) => f.path.startsWith(folder + `/`)).map((f) => f.path),
     existingLower: () => new Set(app.vault.getAllLoadedFiles().map((f) => f.path.toLowerCase())),
     folders: () => {
       const counts = new Map<string, number>();
@@ -59,10 +89,16 @@ export function makeBulkHost(app: App, state: UndoState): BulkHost {
     undo: async () => {
       const entry = state.entry;
       if (!entry) return null;
-      state.entry = null;
       const total = entry.kind === `move` ? entry.moves.length : entry.edits.length;
-      const r = await undoEntry(ops, entry);
-      return { restored: r.restored, total };
+      const job = begin(entry.label, total);
+      if (!job) return `busy`;
+      state.entry = null;
+      try {
+        const r = await undoEntry(job.ops, entry);
+        return { restored: r.restored, total, label: entry.label };
+      } finally {
+        job.end();
+      }
     },
     copy: (text) => navigator.clipboard.writeText(text),
   };

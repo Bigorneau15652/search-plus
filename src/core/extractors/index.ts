@@ -38,6 +38,7 @@ export async function extractContent(src: Source, pdf?: PdfReader): Promise<Extr
     if (ext === `pdf` && pdf) return { text: await pdf(await src.readBinary()), headings: [] };
   } catch {
     // un fichier illisible ne doit jamais bloquer l indexation des autres
+    return { text: ``, headings: [], failed: true };
   }
   return { text: ``, headings: [] };
 }

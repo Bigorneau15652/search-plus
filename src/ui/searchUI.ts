@@ -10,7 +10,7 @@ import { GraphPanel } from "./graphPanel";
 import { kindOf } from "./graphModel";
 import type { PreviewHandle, UiHost, UiState } from "./host";
 import { buildMenu, MENU_WIDTH, opSelect, opsFor, PopoverHost, valueKind, type FilterKind } from "./menus";
-import { isNote, moveDialog, propsDialog, renameDialog, tagsDialog, trashDialog, type BulkCtx } from "./bulkDialogs";
+import { execute, isNote, moveDialog, propsDialog, renameDialog, tagsDialog, trashDialog, type BulkCtx } from "./bulkDialogs";
 import { s, sf, sn } from "./strings";
 
 const BADGES: Record<string, string> = { pdf: `PDF`, docx: `DOCX`, xlsx: `XLSX`, pptx: `PPTX`, md: `MD`, sketchnote: `SKETCH`, canvas: `CANVAS`, png: `IMG`, jpg: `IMG`, jpeg: `IMG` };
@@ -661,7 +661,14 @@ export class SearchUI {
     });
   }
 
+  /** La liste doit etre recalculee des que le renommage en cours est termine. */
+  private pendingRefresh = false;
+
   private showResults(res: SearchResponse, keep: boolean): void {
+    this.pendingRefresh = keep && this.listEl.querySelector(`.sp-rename`) !== null;
+    if (this.pendingRefresh) return;
+    const before = keep ? this.hits[this.selected]?.doc.path : undefined;
+    const previous = keep ? { row: this.selected, rows: this.rendered, scroll: this.listEl.scrollTop } : null;
     this.hits = res.hits;
     if (keep) {
       const here = new Set(res.hits.map((x) => x.doc.path));
@@ -672,11 +679,18 @@ export class SearchUI {
     this.lastPick = -1;
     this.renderSelBar();
     this.lastTerms = [...new Set(res.hits.flatMap((x) => x.terms))];
-    this.selected = this.hits.length > 0 ? 0 : -1;
+    const found = this.hits.findIndex((x) => x.doc.path === before);
+    this.selected = found >= 0 ? found : Math.min(Math.max(previous?.row ?? 0, 0), this.hits.length - 1);
     this.renderList();
-    this.selectionChanged();
+    if (previous) {
+      this.renderUpTo(Math.max(previous.rows, this.selected + 1));
+      this.listEl.scrollTop = previous.scroll;
+    }
+    // meme fichier selectionne : le volet de droite et le graphique restent en place
+    if (previous && found >= 0) this.refreshRight();
+    else this.selectionChanged();
     this.renderStar();
-    this.scheduleHistory();
+    if (!previous) this.scheduleHistory();
     clear(this.footEl);
     span(this.footEl, `sp-foot-info`, `${res.total} ${res.total > 1 ? s(`results`) : s(`result`)} ${s(`of`)} ${this.host.engine.size} ${s(`files`)} · ${Math.round(res.elapsedMs)} ms`);
     span(this.footEl, `sp-grow`);
@@ -830,6 +844,7 @@ export class SearchUI {
       tagNames: () => [...engine.facets().tags.keys()].sort(),
       propKeys: () => [...engine.facets().propertyKeys.keys()].sort(),
       report: (label, r, total) => this.report(label, r, total),
+      busy: () => this.toast(s(`b_busy`)),
     };
   }
 
@@ -854,7 +869,7 @@ export class SearchUI {
       [s(`b_props`), propsDialog],
       [s(`b_trash`), trashDialog, true],
     ];
-    for (const [label, fn, danger] of actions) btn(this.selBarEl, `sp-btn` + (danger ? ` is-danger` : ``), label, () => fn(ctx, this.selectedPaths()));
+    for (const [label, fn, danger] of actions) btn(this.selBarEl, `sp-btn` + (danger ? ` is-danger` : ``), label, () => (ctx.bulk.busy() ? ctx.busy() : fn(ctx, this.selectedPaths())));
     btn(this.selBarEl, `sp-linkbtn`, s(`b_none`), () => this.setAll(false));
   }
 
@@ -914,7 +929,7 @@ export class SearchUI {
     const target = () => joinPath(folder, ext ? input.value.trim() + `.` + ext : input.value.trim());
     const problem = (): string => {
       const v = input.value.trim();
-      const bad = invalidStem(v);
+      const bad = invalidStem(v, stem);
       if (bad) return s(`b_st_` + bad);
       const full = target().toLowerCase();
       return existing.has(full) && full !== path.toLowerCase() ? s(`b_st_conflict`) : ``;
@@ -928,6 +943,8 @@ export class SearchUI {
     const stop = () => {
       box.remove();
       head.classList.remove(`sp-hidden`);
+      // la liste a change pendant la saisie : elle est mise a jour maintenant
+      if (this.pendingRefresh) this.run(true);
     };
     const commit = () => {
       if (problem()) return;
@@ -936,7 +953,8 @@ export class SearchUI {
       if (to === path) return;
       const label = s(`b_lbl_rename`);
       const item = { path, newPath: to, from: path, to, status: `ok` as const };
-      void runMoves(bulk.ops, [item], label).then((r) => this.report(label, r, 1));
+      const ctx = this.bulkCtx();
+      if (ctx) void execute(ctx, label, 1, (ops) => runMoves(ops, [item], label));
     };
     input.addEventListener(`input`, sync);
     input.addEventListener(`keydown`, (e) => {
@@ -957,14 +975,16 @@ export class SearchUI {
 
   /** Message de fin d operation avec le bouton Annuler ; la liste se recalcule apres la mise a jour de l index. */
   private report(label: string, r: RunReport, total: number): void {
-    this.host.bulk?.setUndo(r.undo);
+    // une operation sans rien a annuler ne fait pas perdre l annulation precedente
+    if (r.undo) this.host.bulk?.setUndo(r.undo);
     for (const f of r.failed) console.warn(`Search Plus : ${label} impossible pour ${f.path} : ${f.error}`);
     let text = sf(`b_toast`, { label, done: r.done, total });
     if (r.skipped) text += sf(`b_toastSkip`, { n: r.skipped });
     if (r.failed.length) text += sf(`b_toastFail`, { n: r.failed.length });
     this.checked.clear();
     this.syncChecks();
-    this.toast(text, r.undo !== null);
+    if (this.root.isConnected) this.toast(text, r.undo !== null);
+    else this.host.bulk?.notify(text);
     this.refreshLater();
   }
 
@@ -983,7 +1003,7 @@ export class SearchUI {
 
   private async undoLast(): Promise<void> {
     const r = await this.host.bulk?.undo();
-    this.toast(r ? sf(`b_undoDone`, { n: r.restored, total: r.total }) : s(`b_undoNone`));
+    this.toast(r === `busy` ? s(`b_busy`) : r ? sf(`b_undoDone`, { label: r.label, n: r.restored, total: r.total }) : s(`b_undoNone`));
     this.refreshLater();
   }
 
@@ -1033,7 +1053,21 @@ export class SearchUI {
     this.renderRight();
   }
 
+  /** Etat du fichier affiche a droite : permet de ne le redessiner que s il a change. */
+  private stamp(path: string): string {
+    const d = this.host.engine.get(path);
+    return d ? `${path}|${d.mtime}|${d.size}|${d.bookmarked}|${d.tags.join()}` : path;
+  }
+
+  private shown = ``;
+
+  private refreshRight(): void {
+    if (this.stamp(this.viewPath) !== this.shown) this.renderRight();
+    this.updateSummary();
+  }
+
   private renderRight(): void {
+    this.shown = this.stamp(this.viewPath);
     this.previewToken++;
     this.previewHandle?.dispose();
     this.previewHandle = null;

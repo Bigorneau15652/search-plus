@@ -27,7 +27,7 @@ describe(`chemins et dates`, () => {
     expect(splitPath(`Energie/Audits/Plan de comptage.md`)).toEqual({ folder: `Energie/Audits`, stem: `Plan de comptage`, ext: `md` });
     expect(splitPath(`Racine.pdf`)).toEqual({ folder: ``, stem: `Racine`, ext: `pdf` });
     expect(splitPath(`Dossier/.cache`)).toEqual({ folder: `Dossier`, stem: `.cache`, ext: `` });
-    expect(splitPath(`A/dessin.excalidraw.md`).stem).toBe(`dessin.excalidraw`);
+    expect(splitPath(`A/dessin.excalidraw.md`)).toEqual({ folder: `A`, stem: `dessin`, ext: `excalidraw.md` });
   });
 
   it(`formate les dates`, () => {

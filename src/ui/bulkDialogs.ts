@@ -16,6 +16,7 @@ import {
   splitPath,
   type DateFormat,
   type FileInfo,
+  type FileOps,
   type PlanItem,
   type PropAction,
   type PropOp,
@@ -37,6 +38,19 @@ export interface BulkCtx {
   propKeys: () => string[];
   /** Montre le resultat (message et bouton Annuler) et garde l annulation. */
   report: (label: string, r: RunReport, total: number) => void;
+  /** Signale qu une autre modification est encore en cours. */
+  busy: () => void;
+}
+
+/** Execute une modification : une seule a la fois, avec sa progression ; le resultat est toujours annonce. */
+export async function execute(ctx: BulkCtx, label: string, total: number, run: (ops: FileOps) => Promise<RunReport>): Promise<void> {
+  const job = ctx.bulk.begin(label, total);
+  if (!job) return ctx.busy();
+  try {
+    ctx.report(label, await run(job.ops), total);
+  } finally {
+    job.end();
+  }
 }
 
 export const isNote = (path: string): boolean => path.toLowerCase().endsWith(`.md`);
@@ -187,8 +201,7 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
 
   div(side, `sp-fgroup-title`, s(`b_rn_preview`));
   const list = div(side, `sp-plan`);
-  const note = div(side, `sp-dlg-note`, s(`b_rn_order`));
-  void note;
+  div(side, `sp-dlg-note`, s(`b_rn_order`));
   const summary = div(side, `sp-dlg-summary`);
 
   const foot = dlg.foot;
@@ -198,7 +211,7 @@ export function renameDialog(ctx: BulkCtx, paths: string[]): void {
     const plan = renamePlan(files, o, existing);
     dlg.close();
     const label = s(`b_lbl_rename`);
-    void runMoves(ctx.bulk.ops, plan, label).then((r) => ctx.report(label, r, plan.length));
+    void execute(ctx, label, plan.filter((p) => p.status === `ok`).length, async (ops) => runMoves(ops, plan, label));
   });
 
   function render(): void {
@@ -244,7 +257,7 @@ function sortFolders(list: FolderRow[]): FolderRow[] {
 }
 
 function folderNameError(name: string, parent: string, existing: ReadonlySet<string>, own = ``): string {
-  const bad = invalidStem(name);
+  const bad = invalidStem(name, baseName(own));
   if (bad) return s(`b_st_` + bad);
   const full = joinPath(parent, name).toLowerCase();
   if (existing.has(full) && full !== own.toLowerCase()) return s(`b_exists`);
@@ -252,7 +265,7 @@ function folderNameError(name: string, parent: string, existing: ReadonlySet<str
 }
 
 export function moveDialog(ctx: BulkCtx, paths: string[]): void {
-  const files = ctx.info(paths);
+  let files = ctx.info(paths);
   const dlg = openDialog(ctx.root, sn(`b_mv_title`, files.length), 640, () => closeMenu());
   dlg.el.classList.add(`is-tall`);
   let dest: string | null = null;
@@ -262,6 +275,7 @@ export function moveDialog(ctx: BulkCtx, paths: string[]): void {
   const search = h(`input`, dlg.body, { cls: `sp-fld-input`, attrs: { type: `text`, placeholder: s(`b_mv_search`), "aria-label": s(`b_mv_search`), spellcheck: `false` } });
   const tree = div(dlg.body, `sp-tree`);
   const summary = div(dlg.body, `sp-dlg-summary`);
+  const error = div(dlg.body, `sp-fld-error`);
   btn(dlg.body, `sp-btn sp-dashed`, `+ ` + s(`b_mv_newHere`), () => void createFolder(dest ?? ``));
   const destLabel = span(dlg.foot, `sp-dlg-footnote`);
   btn(dlg.foot, `sp-btn`, s(`b_cancel`), () => dlg.close());
@@ -270,8 +284,36 @@ export function moveDialog(ctx: BulkCtx, paths: string[]): void {
     const plan = movePlan(files, dest, existing);
     dlg.close();
     const label = s(`b_lbl_move`);
-    void runMoves(ctx.bulk.ops, plan, label).then((r) => ctx.report(label, r, plan.length));
+    void execute(ctx, label, plan.filter((p) => p.status === `ok`).length, async (ops) => runMoves(ops, plan, label));
   });
+
+  /** Operation sur un dossier ; l echec est affiche dans la fenetre. */
+  async function folderOp(run: (ops: FileOps) => Promise<void>): Promise<boolean> {
+    error.textContent = ``;
+    const job = ctx.bulk.begin(s(`b_lbl_folder`), 1);
+    if (!job) {
+      error.textContent = s(`b_busy`);
+      return false;
+    }
+    try {
+      await run(job.ops);
+      return true;
+    } catch (e) {
+      error.textContent = sf(`b_fd_fail`, { e: e instanceof Error ? e.message : String(e) });
+      return false;
+    } finally {
+      job.end();
+    }
+  }
+
+  /** Suit les fichiers en attente quand leur dossier est renomme (`to`) ou supprime (`to` null). */
+  function follow(from: string, to: string | null): void {
+    const inside = (p: string): boolean => p === from || p.startsWith(from + `/`);
+    files = files.flatMap((f) => (!inside(f.path) ? [f] : to === null ? [] : [{ ...f, path: to + f.path.slice(from.length) }]));
+    if (dest !== null && inside(dest)) dest = to === null ? null : to + dest.slice(from.length);
+    const title = dlg.el.querySelector(`.sp-dlg-title`);
+    if (title) title.textContent = sn(`b_mv_title`, files.length);
+  }
 
   let menuBox: HTMLElement | null = null;
   function outsideMenu(e: Event): void {
@@ -308,12 +350,7 @@ export function moveDialog(ctx: BulkCtx, paths: string[]): void {
     });
     if (!name) return;
     const full = joinPath(parent, name);
-    try {
-      await ctx.bulk.ops.createFolder(full);
-      dest = full;
-    } catch (e) {
-      console.warn(`Search Plus : creation du dossier impossible`, e);
-    }
+    if (await folderOp((ops) => ops.createFolder(full))) dest = full;
     paint();
   }
 
@@ -329,30 +366,24 @@ export function moveDialog(ctx: BulkCtx, paths: string[]): void {
     });
     if (!name || name === current) return;
     const to = joinPath(folder, name);
-    try {
-      await ctx.bulk.ops.rename(path, to);
-      if (dest === path || (dest && dest.startsWith(path + `/`))) dest = to + dest.slice(path.length);
+    if (await folderOp((ops) => ops.rename(path, to))) {
+      follow(path, to);
       ctx.bulk.setUndo({ kind: `move`, label: s(`b_lbl_folder`), moves: [{ from: path, to }] });
-    } catch (e) {
-      console.warn(`Search Plus : renommage du dossier impossible`, e);
     }
     paint();
   }
 
   async function trashFolder(f: FolderRow): Promise<void> {
+    const inside = ctx.bulk.filesIn(f.path);
     const ok = await confirmDialog(ctx.root, {
       title: sf(`b_fd_trashT`, { p: f.path }),
-      lines: [sn(`b_fd_trashMsg`, f.count), s(`b_tr_msg`)],
+      lines: [sn(`b_fd_trashMsg`, inside.length), s(`b_tr_msg`)],
+      build: (body) => listDocs(ctx, body, inside, (p) => p.slice(f.path.length + 1)),
       okLabel: s(`b_tr_apply`),
       danger: true,
     });
     if (!ok) return;
-    try {
-      await ctx.bulk.ops.trash(f.path);
-      if (dest === f.path || (dest && dest.startsWith(f.path + `/`))) dest = null;
-    } catch (e) {
-      console.warn(`Search Plus : suppression du dossier impossible`, e);
-    }
+    if (await folderOp((ops) => ops.trash(f.path))) follow(f.path, null);
     paint();
   }
 
@@ -482,7 +513,7 @@ export function tagsDialog(ctx: BulkCtx, paths: string[]): void {
     const rem = [...toRemove];
     dlg.close();
     const label = s(`b_lbl_tags`);
-    void runEdits(ctx.bulk.ops, notes, (fm) => applyTags(fm, add, rem), label).then((r) => ctx.report(label, r, notes.length));
+    void execute(ctx, label, notes.length, async (ops) => runEdits(ops, notes, (fm) => applyTags(fm, add, rem), label));
   });
   function sync(): void {
     apply.disabled = notes.length === 0 || (toAdd.length === 0 && toRemove.size === 0 && input.value.trim() === ``);
@@ -547,12 +578,24 @@ export function propsDialog(ctx: BulkCtx, paths: string[]): void {
 
   btn(dlg.foot, `sp-btn`, s(`b_cancel`), () => dlg.close());
   const valid = () => rows.filter((r) => r.key.trim() !== `` && (r.action !== `add` || r.value.trim() !== ``));
-  const apply = btn(dlg.foot, `sp-btn is-primary`, s(`b_apply`), () => {
+  /** Notes dont la propriete a deja une valeur. */
+  const filled = (key: string): number =>
+    notes.filter((p) => {
+      const v = ctx.bulk.frontMatter(p)?.[key];
+      return v !== undefined && v !== null && v !== `` && !(Array.isArray(v) && v.length === 0);
+    }).length;
+  const submit = async (): Promise<void> => {
     const ops = valid().map((r) => ({ ...r, key: r.key.trim() }));
+    const wiped = ops.filter((o) => o.action === `set` && o.value.trim() === ``).map((o) => ({ key: o.key, n: filled(o.key) })).filter((w) => w.n > 0);
+    if (wiped.length) {
+      const sure = await confirmDialog(ctx.root, { title: s(`b_pr_wipeT`), lines: wiped.map((w) => sn(`b_pr_wipe`, w.n, { key: w.key })), okLabel: s(`b_pr_wipeOk`), danger: true });
+      if (!sure) return;
+    }
     dlg.close();
     const label = s(`b_lbl_props`);
-    void runEdits(ctx.bulk.ops, notes, (fm) => applyPropOps(fm, ops), label).then((r) => ctx.report(label, r, notes.length));
-  });
+    await execute(ctx, label, notes.length, async (files) => runEdits(files, notes, (fm) => applyPropOps(fm, ops), label));
+  };
+  const apply = btn(dlg.foot, `sp-btn is-primary`, s(`b_apply`), () => void submit());
   function sync(): void {
     apply.disabled = notes.length === 0 || valid().length === 0;
   }
@@ -562,20 +605,27 @@ export function propsDialog(ctx: BulkCtx, paths: string[]): void {
 
 /* ---------------------------------------------------------------- corbeille */
 
+const MAX_LISTED = 200;
+
+/** Liste des fichiers concernes et nombre de liens internes qui seront rompus. */
+function listDocs(ctx: BulkCtx, parent: HTMLElement, paths: string[], name: (path: string) => string): void {
+  if (paths.length === 0) return;
+  div(parent, `sp-fgroup-title`, s(`b_tr_docs`));
+  const list = div(parent, `sp-trashlist`);
+  for (const p of paths.slice(0, MAX_LISTED)) div(list, undefined, name(p));
+  if (paths.length > MAX_LISTED) div(list, `sp-muted`, sf(`b_rn_more`, { n: paths.length - MAX_LISTED }));
+  const links = ctx.bulk.incomingLinks(paths);
+  if (links > 0) div(parent, `sp-dlg-banner is-danger`, sn(`b_tr_links`, links));
+}
+
 export function trashDialog(ctx: BulkCtx, paths: string[]): void {
   const dlg = openDialog(ctx.root, sn(`b_tr_title`, paths.length), 500);
   div(dlg.body, `sp-dlg-text`, s(`b_tr_msg`));
-  div(dlg.body, `sp-fgroup-title`, s(`b_tr_docs`));
-  const list = div(dlg.body, `sp-trashlist`);
-  for (const p of paths.slice(0, 12)) div(list, undefined, baseName(p));
-  if (paths.length > 12) div(list, `sp-muted`, sf(`b_rn_more`, { n: paths.length - 12 }));
-  const links = ctx.bulk.incomingLinks(paths);
-  if (links > 0) div(dlg.body, `sp-dlg-banner is-danger`, sn(`b_tr_links`, links));
+  listDocs(ctx, dlg.body, paths, baseName);
   btn(dlg.foot, `sp-btn`, s(`b_cancel`), () => dlg.close());
-  const ok = btn(dlg.foot, `sp-btn is-danger`, s(`b_tr_apply`), () => {
+  btn(dlg.foot, `sp-btn is-danger`, s(`b_tr_apply`), () => {
     dlg.close();
     const label = s(`b_lbl_trash`);
-    void runTrash(ctx.bulk.ops, paths).then((r) => ctx.report(label, r, paths.length));
+    void execute(ctx, label, paths.length, async (ops) => runTrash(ops, paths));
   });
-  ok.focus();
 }

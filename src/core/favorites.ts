@@ -14,6 +14,7 @@ export const FAVORITES_FILE = `Recherches.md`;
 export const HISTORY_MAX = 10;
 
 const FENCE = "```";
+const BLOCK = /```needle\n([^\n]*)\n```/;
 
 /** Cle de comparaison : deux recherches identiques (hors nom) ont la meme cle. */
 export function searchKey(x: Pick<SavedSearch, `query` | `conditions` | `level` | `sort` | `sortDir`>): string {
@@ -29,19 +30,6 @@ export function pushHistory(list: SavedSearch[], entry: SavedSearch): SavedSearc
   const key = searchKey(entry);
   const rest = list.filter((x) => searchKey(x) !== key);
   return [{ ...entry, name: `` }, ...rest].slice(0, HISTORY_MAX);
-}
-
-/** Ecrit le fichier .md des favoris : lisible dans Obsidian, avec un bloc technique relu par le plugin. */
-export function serializeFavorites(list: SavedSearch[], describe: (c: Condition) => string, labels: { title: string; text: string; level: string; criteria: string; hint: string }): string {
-  const out: string[] = [`# ` + labels.title, ``, labels.hint, ``];
-  for (const f of list) {
-    out.push(`## ` + oneLine(f.name), ``);
-    out.push(`- ${labels.text} : ${oneLine(f.query) || `-`}`);
-    out.push(`- ${labels.level} : ${f.level}`);
-    out.push(`- ${labels.criteria} : ${f.conditions.length > 0 ? f.conditions.map((c) => describe(c)).join(` ; `) : `-`}`, ``);
-    out.push(FENCE + `needle`, JSON.stringify({ query: f.query, conditions: f.conditions, level: f.level, sort: f.sort, sortDir: f.sortDir }), FENCE, ``);
-  }
-  return out.join(`\n`);
 }
 
 function isCondition(x: unknown): x is Condition {
@@ -79,20 +67,62 @@ export function cleanSaved(list: unknown): SavedSearch[] {
   return objects.map((j) => fromRaw(j, typeof j.name === `string` ? j.name : ``));
 }
 
-/** Relit le fichier des favoris ; ignore sans erreur tout bloc illisible. */
-export function parseFavorites(markdown: string): SavedSearch[] {
-  const out: SavedSearch[] = [];
-  const parts = markdown.split(/^## /m).slice(1);
-  for (const part of parts) {
+interface Section {
+  name: string;
+  /** Texte d origine de la section, titre compris. */
+  raw: string;
+  fav: SavedSearch | null;
+  /** Texte ajoute a la main dans la section d un favori. */
+  note: string;
+}
+
+/** Decoupe le fichier en introduction puis sections `##`. Les fins de ligne Windows sont acceptees. */
+function readSections(markdown: string): { head: string; sections: Section[] } {
+  const [head, ...parts] = markdown.replace(/^\uFEFF/, ``).replace(/\r\n?/g, `\n`).split(/^## /m);
+  const sections = parts.map((part): Section => {
     const nl = part.indexOf(`\n`);
     const name = (nl < 0 ? part : part.slice(0, nl)).trim();
-    const m = part.match(/```needle\n([^\n]*)\n```/);
-    if (!name || !m) continue;
+    const section: Section = { name, raw: `## ` + part.trimEnd(), fav: null, note: `` };
+    const m = BLOCK.exec(part);
+    if (!name || !m || nl < 0) return section;
     try {
-      out.push(fromRaw(JSON.parse(m[1]) as Record<string, unknown>, name));
+      section.fav = fromRaw(JSON.parse(m[1]) as Record<string, unknown>, name);
     } catch {
-      // bloc modifie a la main et devenu illisible : ignore
+      return section; // bloc modifie a la main et devenu illisible : garde tel quel
     }
+    // les lignes `- libelle : valeur` sont reecrites par le plugin, le reste appartient a l utilisateur
+    const before = part.slice(nl + 1, m.index).split(`\n`).filter((l) => !/^- [^:]+ : /.test(l)).join(`\n`);
+    section.note = [before.trim(), part.slice(m.index + m[0].length).trim()].filter((t) => t !== ``).join(`\n\n`);
+    return section;
+  });
+  return { head, sections };
+}
+
+/** Relit le fichier des favoris ; ignore sans erreur tout bloc illisible. */
+export function parseFavorites(markdown: string): SavedSearch[] {
+  return readSections(markdown).sections.flatMap((x) => (x.fav ? [x.fav] : []));
+}
+
+/**
+ * Ecrit le fichier .md des favoris : lisible dans Obsidian, avec un bloc technique relu par le plugin.
+ * `previous` : contenu actuel du fichier, dont tout ce qui n a pas ete ecrit par le plugin est conserve.
+ */
+export function serializeFavorites(list: SavedSearch[], describe: (c: Condition) => string, labels: { title: string; text: string; level: string; criteria: string; hint: string }, previous = ``): string {
+  const old = readSections(previous);
+  const used = new Set<Section>();
+  const out: string[] = [old.head.trim() || `# ` + labels.title + `\n\n` + labels.hint, ``];
+  for (const f of list) {
+    const free = old.sections.filter((x) => x.fav && !used.has(x));
+    // meme nom, sinon meme recherche (favori renomme)
+    const same = free.find((x) => x.name === oneLine(f.name)) ?? free.find((x) => x.fav && searchKey(x.fav) === searchKey(f) && !list.some((y) => oneLine(y.name) === x.name));
+    if (same) used.add(same);
+    out.push(`## ` + oneLine(f.name), ``);
+    out.push(`- ${labels.text} : ${oneLine(f.query) || `-`}`);
+    out.push(`- ${labels.level} : ${f.level}`);
+    out.push(`- ${labels.criteria} : ${f.conditions.length > 0 ? f.conditions.map((c) => describe(c)).join(` ; `) : `-`}`, ``);
+    out.push(FENCE + `needle`, JSON.stringify({ query: f.query, conditions: f.conditions, level: f.level, sort: f.sort, sortDir: f.sortDir }), FENCE, ``);
+    if (same?.note) out.push(same.note, ``);
   }
-  return out;
+  for (const x of old.sections) if (!x.fav) out.push(x.raw, ``);
+  return out.join(`\n`);
 }
